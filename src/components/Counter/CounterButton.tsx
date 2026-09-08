@@ -24,7 +24,6 @@ const CounterButton: React.FC<Props> = ({ onPress }) => {
       speed: 30,
       bounciness: 10,
     }).start();
-    onPress();
   };
 
   return (
@@ -33,6 +32,7 @@ const CounterButton: React.FC<Props> = ({ onPress }) => {
         activeOpacity={1}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
+        onPress={onPress}
         style={styles.btn}
       >
         {/* En dış gölge halkası */}

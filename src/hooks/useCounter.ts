@@ -25,5 +25,22 @@ export const useCounter = ({ target, onTargetReached }: UseCounterOptions) => {
     targetReachedFired.current = false;
   }, []);
 
-  return { count, setCount, increment, reset };
+  /** Bir geri al — sayacı 1 azalt (minimum 0) */
+  const decrement = useCallback(() => {
+    setCount((prev) => {
+      const next = Math.max(0, prev - 1);
+      // Hedefin altına düştüyse yeniden tetiklenebilir
+      if (target > 0 && next < target) {
+        targetReachedFired.current = false;
+      }
+      return next;
+    });
+  }, [target]);
+
+  /** Dışarıdan yüklenen bir sayı zaten hedefe ulaşmışsa tekrar tetiklememek için işaretle */
+  const markTargetReached = useCallback(() => {
+    targetReachedFired.current = true;
+  }, []);
+
+  return { count, setCount, increment, decrement, reset, markTargetReached };
 };

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { colors } from '../../theme/colors';
 import { Zikir, ZikirFormData } from '../../types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Props {
   visible: boolean;
@@ -39,6 +40,7 @@ const SaveModal: React.FC<Props> = ({
   onSave,
   onCancel,
 }) => {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [arabicName, setArabicName] = useState('');
   const [target, setTarget] = useState(33);
@@ -104,12 +106,12 @@ const SaveModal: React.FC<Props> = ({
       >
         <View style={styles.card}>
           <Text style={styles.title}>
-            {activeZikir ? 'Zikri Güncelle / Üzerine Ekle' : 'Listeye Kaydet'}
+            {activeZikir ? t.saveModalTitleUpdate : t.saveModalTitleNew}
           </Text>
-          <Text style={styles.countInfo}>Sayım: {currentCount}</Text>
+          <Text style={styles.countInfo}>{t.countInfo}: {currentCount}</Text>
 
           {/* Hızlı seçimler */}
-          <Text style={styles.sectionLabel}>Hızlı Seç</Text>
+          <Text style={styles.sectionLabel}>{t.quickSelect}</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -139,7 +141,7 @@ const SaveModal: React.FC<Props> = ({
           {/* İsim */}
           <TextInput
             style={styles.input}
-            placeholder="Lütfen bir isim belirleyin..."
+            placeholder={t.namePlaceholder}
             placeholderTextColor={colors.textSecondary}
             value={name}
             onChangeText={setName}
@@ -148,7 +150,7 @@ const SaveModal: React.FC<Props> = ({
           {/* Arapça isim */}
           <TextInput
             style={[styles.input, styles.arabicInput]}
-            placeholder="اسم عربي (isteğe bağlı)"
+            placeholder={t.arabicPlaceholder}
             placeholderTextColor={colors.textSecondary}
             value={arabicName}
             onChangeText={setArabicName}
@@ -156,27 +158,27 @@ const SaveModal: React.FC<Props> = ({
           />
 
           {/* Hedef sayı */}
-          <Text style={styles.sectionLabel}>Hedef Sayı</Text>
+          <Text style={styles.sectionLabel}>{t.targetNumber}</Text>
           <View style={styles.targetRow}>
-            {PRESET_TARGETS.map((t) => (
+            {PRESET_TARGETS.map((tItem) => (
               <TouchableOpacity
-                key={t}
+                key={tItem}
                 style={[
                   styles.targetChip,
-                  !useCustomTarget && target === t && styles.targetChipActive,
+                  !useCustomTarget && target === tItem && styles.targetChipActive,
                 ]}
                 onPress={() => {
-                  setTarget(t);
+                  setTarget(tItem);
                   setUseCustomTarget(false);
                 }}
               >
                 <Text
                   style={[
                     styles.targetText,
-                    !useCustomTarget && target === t && styles.targetTextActive,
+                    !useCustomTarget && target === tItem && styles.targetTextActive,
                   ]}
                 >
-                  {t === 0 ? '∞' : t}
+                  {tItem === 0 ? '∞' : tItem}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -193,7 +195,7 @@ const SaveModal: React.FC<Props> = ({
                   useCustomTarget && styles.targetTextActive,
                 ]}
               >
-                Özel
+                {t.customTarget}
               </Text>
             </TouchableOpacity>
           </View>
@@ -201,7 +203,7 @@ const SaveModal: React.FC<Props> = ({
           {useCustomTarget && (
             <TextInput
               style={styles.input}
-              placeholder="Hedef sayıyı girin..."
+              placeholder={t.customTargetPlaceholder}
               placeholderTextColor={colors.textSecondary}
               value={customTarget}
               onChangeText={setCustomTarget}
@@ -212,7 +214,7 @@ const SaveModal: React.FC<Props> = ({
           {/* Butonlar */}
           <View style={styles.actions}>
             <TouchableOpacity onPress={handleCancel} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>VAZGEÇ</Text>
+              <Text style={styles.cancelText}>{t.cancelBtn}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
@@ -220,7 +222,7 @@ const SaveModal: React.FC<Props> = ({
               disabled={!name.trim()}
             >
               <Text style={styles.saveText}>
-                {activeZikir ? 'ÜZERİNE EKLE' : 'KAYDET'}
+                {activeZikir ? t.addOnBtn : t.saveBtn}
               </Text>
             </TouchableOpacity>
           </View>
@@ -229,6 +231,7 @@ const SaveModal: React.FC<Props> = ({
     </Modal>
   );
 };
+
 
 const styles = StyleSheet.create({
   overlay: {

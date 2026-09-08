@@ -1,19 +1,24 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
   Alert,
   Text,
   TouchableOpacity,
+  Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RouteProp } from '@react-navigation/native';
+import { RouteProp, useFocusEffect } from '@react-navigation/native';
 
 import { RootStackParamList, Zikir, ZikirFormData } from '../types';
 import { THEMES, Theme } from '../theme/themes';
+import * as repo from '../database/zikirRepository';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../contexts/LanguageContext';
 
 import TopBar from '../components/ui/TopBar';
 import ActionButton from '../components/ui/ActionButton';
@@ -22,6 +27,9 @@ import CounterButton from '../components/Counter/CounterButton';
 import ResetButton from '../components/Counter/ResetButton';
 import SaveModal from '../components/modals/SaveModal';
 import ThemeModal from '../components/modals/ThemeModal';
+import TargetReachedModal from '../components/modals/TargetReachedModal';
+import Toast from '../components/ui/Toast';
+import ZikirParticles from '../components/ui/ZikirParticles';
 
 import { useCounter } from '../hooks/useCounter';
 import { useHaptics } from '../hooks/useHaptics';
@@ -32,8 +40,10 @@ type Props = {
   route: RouteProp<RootStackParamList, 'Counter'>;
 };
 
+
 const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   useKeepAwake();
+  const { t } = useLanguage();
 
   const [activeZikir, setActiveZikir] = useState<Zikir | null>(null);
   const [target, setTarget] = useState(33);
@@ -41,100 +51,210 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
   const [isNightMode, setIsNightMode] = useState(false);
+  const [appReady, setAppReady] = useState(false);
+  const [targetReachedVisible, setTargetReachedVisible] = useState(false);
+  const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
+  const autoSavePromptShown = useRef(false);
+  const justFinished = useRef(false);
+  const finishBtnAnim = useRef(new Animated.Value(0)).current;
+  const hapticsRefreshRef = useRef<() => void>(() => {});
+  const [toast, setToast] = useState<{ visible: boolean; message: string; subMessage?: string }>({
+    visible: false,
+    message: '',
+  });
 
-  const { enabled: hapticsEnabled, trigger, triggerSuccess, toggle: toggleHaptics } = useHaptics();
+  const showToast = useCallback((message: string, subMessage?: string) => {
+    setToast({ visible: true, message, subMessage });
+  }, []);
+
+  const haptics = useHaptics();
+  // Her render'da güncellenen ref — dependency array kirliliği olmadan çağrılabilir
+  hapticsRefreshRef.current = haptics.refresh;
   const { save, updateZikir, setActiveZikirId, getLastActiveZikir } = useZikirDB();
 
   const handleTargetReached = useCallback(async () => {
-    await triggerSuccess();
-    Alert.alert('🎉 Tebrikler!', `Hedefinize ulaştınız: ${target}`, [
-      { text: 'Devam Et' },
-    ]);
-  }, [target, triggerSuccess]);
+    await haptics.triggerTargetReached();
+    setTargetReachedVisible(true);
+  }, [haptics]);
 
-  const { count, setCount, increment, reset } = useCounter({
+  const { count, setCount, increment, decrement, reset, markTargetReached } = useCounter({
     target,
     onTargetReached: handleTargetReached,
   });
 
-  // Başlangıçta veya menüden seçildiğinde aktif zikri yükle
-  useEffect(() => {
-    let isMounted = true;
+  // Ekran odağa geldiğinde veya ilk açılışta verileri senkronize et
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
 
-    if (route.params?.activeZikir) {
-      const z = route.params.activeZikir;
-      setActiveZikir(z);
-      setActiveZikirId(z.id);
-      setCount(z.count);
-      setTarget(z.target || 33);
-    } else {
-      getLastActiveZikir().then((lastZikir) => {
-        if (isMounted && lastZikir) {
+      Promise.all([
+        repo.getThemeId(),
+        repo.getNightMode(),
+        repo.getFullScreenTouchEnabled(),
+        route.params?.activeZikir
+          ? Promise.resolve(route.params.activeZikir as Zikir)
+          : getLastActiveZikir(),
+      ]).then(([themeId, nightMode, fst, lastZikir]) => {
+        if (!isMounted) return;
+
+        const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
+        setCurrentTheme(found);
+        setIsNightMode(nightMode);
+        setFullScreenTouchEnabled(fst);
+        hapticsRefreshRef.current();
+
+        if (route.params?.activeZikir) {
+          const z = route.params.activeZikir as Zikir;
+          setActiveZikir(z);
+          setActiveZikirId(z.id);
+          setCount(z.count);
+          const trg = z.target || 33;
+          setTarget(trg);
+          if (trg > 0 && z.count >= trg) markTargetReached();
+          // Parametreyi sıfırla ki tekrarlayan renderlarda takılmasın
+          navigation.setParams({ activeZikir: undefined });
+        } else if (lastZikir && !justFinished.current) {
           setActiveZikir(lastZikir);
+          setActiveZikirId(lastZikir.id);
           setCount(lastZikir.count);
-          setTarget(lastZikir.target || 33);
+          const trg = lastZikir.target || 33;
+          setTarget(trg);
+          if (trg > 0 && lastZikir.count >= trg) markTargetReached();
         }
+
+        setAppReady(true);
       });
-    }
 
-    return () => {
-      isMounted = false;
-    };
-  }, [route.params?.activeZikir, setCount, setActiveZikirId, getLastActiveZikir]);
+      return () => {
+        isMounted = false;
+      };
+    }, [route.params?.activeZikir, getLastActiveZikir, setActiveZikirId, setCount, markTargetReached, navigation])
+  );
 
-  const handleIncrement = useCallback(async () => {
-    await trigger();
+  // Tema değişince DB'ye kaydet
+  const handleSelectTheme = useCallback((theme: Theme) => {
+    setCurrentTheme(theme);
+    repo.setThemeId(theme.id);
+  }, []);
+
+  // Gece modu değişince DB'ye kaydet
+  const handleToggleNightMode = useCallback(() => {
+    setIsNightMode((prev) => {
+      const next = !prev;
+      repo.setNightMode(next);
+      return next;
+    });
+  }, []);
+
+  const handleIncrement = useCallback(() => {
     increment();
-  }, [trigger, increment]);
+    haptics.trigger(); // titreşim arka planda, sayımı bekletmeden
+  }, [haptics, increment]);
+
+  const handleDecrement = useCallback(async () => {
+    if (count === 0) return;
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    decrement();
+  }, [count, decrement]);
+
+  // Aktif zikir yokken 2. tıklamada kaydetme modalını otomatik aç (bir kez)
+  useEffect(() => {
+    if (!activeZikir && count === 2 && !autoSavePromptShown.current) {
+      autoSavePromptShown.current = true;
+      setSaveModalVisible(true);
+    }
+  }, [count, activeZikir]);
+
+  // Hedef aşıldığında "Zikri Bitir" butonu belirsin
+  const isOverTarget = target > 0 && count >= target;
+  useEffect(() => {
+    if (isOverTarget) {
+      Animated.spring(finishBtnAnim, {
+        toValue: 1,
+        friction: 7,
+        tension: 120,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(finishBtnAnim, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isOverTarget, finishBtnAnim]);
 
   const handleReset = useCallback(() => {
-    Alert.alert('Sıfırla', 'Sayacı sıfırlamak istiyor musunuz?', [
-      { text: 'İptal', style: 'cancel' },
+    Alert.alert(t.resetConfirmTitle, t.resetConfirmMsg, [
+      { text: t.resetConfirmCancel, style: 'cancel' },
       {
-        text: 'Sıfırla',
+        text: t.resetConfirmOk,
         style: 'destructive',
         onPress: () => {
           reset();
           setActiveZikir(null);
           setActiveZikirId(null);
+          autoSavePromptShown.current = false;
         },
       },
     ]);
-  }, [reset, setActiveZikirId]);
+  }, [reset, setActiveZikirId, t]);
 
   const handleSaveOrUpdate = useCallback(async () => {
     if (activeZikir) {
       await updateZikir(activeZikir.id, count);
-      await setActiveZikirId(activeZikir.id);
       setActiveZikir((prev) => (prev ? { ...prev, count } : null));
-      Alert.alert('Üzerine Eklendi ✓', `"${activeZikir.name}" zikri ${count} olarak güncellendi.`);
+      showToast(t.addedOnToast, `"${activeZikir.name}" — ${count} ${t.itemCountToast}`);
     } else {
       setSaveModalVisible(true);
     }
-  }, [activeZikir, count, updateZikir, setActiveZikirId]);
+  }, [activeZikir, count, updateZikir, showToast, t]);
 
   const handleModalSave = useCallback(
     async (data: ZikirFormData) => {
       if (activeZikir) {
         await updateZikir(activeZikir.id, count, data);
-        await setActiveZikirId(activeZikir.id);
         setActiveZikir((prev) =>
           prev
             ? { ...prev, name: data.name, arabicName: data.arabicName, target: data.target, count }
             : null
         );
         setSaveModalVisible(false);
-        Alert.alert('Güncellendi ✓', `"${data.name}" kaydedildi.`);
       } else {
         const created = await save(data, count);
         setActiveZikir(created);
-        await setActiveZikirId(created.id);
         setSaveModalVisible(false);
-        Alert.alert('Kaydedildi ✓', `"${data.name}" listenize eklendi ve üzerine ekleme moduna geçildi.`);
       }
     },
-    [activeZikir, save, updateZikir, count, setActiveZikirId]
+    [activeZikir, save, updateZikir, count]
   );
+
+  const handleFinishZikir = useCallback(async () => {
+    if (activeZikir) {
+      await updateZikir(activeZikir.id, count);
+    }
+    justFinished.current = true;
+    setTargetReachedVisible(false);
+    reset();
+    setActiveZikir(null);
+    setActiveZikirId(null);
+    autoSavePromptShown.current = false;
+    // Kısa süre sonra bayrağı kaldır (ekran tekrar focuslandığında DB'den yüklensin)
+    setTimeout(() => { justFinished.current = false; }, 500);
+  }, [activeZikir, count, updateZikir, reset, setActiveZikirId]);
+
+  if (!appReady) {
+    return (
+      <View style={styles.root}>
+        <LinearGradient
+          colors={isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient}
+          style={StyleSheet.absoluteFill}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -146,16 +266,36 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         end={{ x: 1, y: 1 }}
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      {/* Uçuşan zikir parçacıkları */}
+      {activeZikir && (
+        <ZikirParticles
+          triggerCount={count}
+          turkishName={activeZikir.name}
+          arabicName={activeZikir.arabicName || undefined}
+          accentColor={isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder}
+        />
+      )}
+
+      {/* Tam Ekran Dokunma Katmanı — TopBar erişilebilir kalması için alt katmanda */}
+      {fullScreenTouchEnabled && (
+        <TouchableOpacity
+          style={styles.fullScreenTouchLayer}
+          activeOpacity={1}
+          onPress={handleIncrement}
+        />
+      )}
+
+      <SafeAreaView style={styles.safeArea} pointerEvents="box-none">
 
         {/* ── Üst bar: 4 daire buton ── */}
         <View style={styles.topSection}>
           <TopBar
-            hapticsEnabled={hapticsEnabled}
-            onToggleHaptics={toggleHaptics}
+            onOpenMenu={() => navigation.navigate('Settings')}
+            hapticsEnabled={haptics.enabled}
+            onToggleHaptics={haptics.toggle}
             onOpenThemeModal={() => setThemeModalVisible(true)}
             isNightMode={isNightMode}
-            onToggleNightMode={() => setIsNightMode((prev) => !prev)}
+            onToggleNightMode={handleToggleNightMode}
             topBtnBg={isNightMode ? currentTheme.nightTopBtnBg : currentTheme.topBtnBg}
           />
         </View>
@@ -178,7 +318,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
 
                 {/* Etiket veya Aktif Zikir İsim */}
                 {activeZikir ? (
-                  <View
+                  <TouchableOpacity
                     style={[
                       styles.activeHeader,
                       {
@@ -190,6 +330,8 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                           : currentTheme.activeTagBorder,
                       },
                     ]}
+                    onPress={() => setSaveModalVisible(true)}
+                    activeOpacity={0.7}
                   >
                     <Text
                       style={[
@@ -202,11 +344,17 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                       ]}
                       numberOfLines={1}
                     >
-                      ✨ Şu Zikirdesiniz: {activeZikir.name}
+                      {t.nowPraying}: {activeZikir.name}
                     </Text>
-                  </View>
+                    <Ionicons
+                      name="pencil"
+                      size={14}
+                      color={isNightMode ? currentTheme.nightActiveTagText : currentTheme.activeTagText}
+                      style={{ marginLeft: 6 }}
+                    />
+                  </TouchableOpacity>
                 ) : (
-                  <Text style={styles.label}>AKILLI ZİKİRMATİK</Text>
+                  <Text style={styles.label}>{t.appTitle}</Text>
                 )}
 
                 {/* LCD Ekran */}
@@ -224,8 +372,27 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
 
                 {/* Butonlar */}
                 <View style={styles.buttonsArea}>
+                  {/* Sıfırla — sağ üst */}
                   <View style={styles.resetPosition}>
                     <ResetButton onPress={handleReset} />
+                  </View>
+                  {/* Geri al — sol üst */}
+                  <View style={styles.undoPosition}>
+                    <TouchableOpacity
+                      onPress={handleDecrement}
+                      style={[
+                        styles.undoBtn,
+                        { opacity: count === 0 ? 0.3 : 1 },
+                      ]}
+                      activeOpacity={0.6}
+                      disabled={count === 0}
+                    >
+                      <Ionicons
+                        name="arrow-undo"
+                        size={20}
+                        color={isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder}
+                      />
+                    </TouchableOpacity>
                   </View>
                   <CounterButton onPress={handleIncrement} />
                 </View>
@@ -235,19 +402,68 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
         </View>
 
+        {/* ── Hedef aşıldıysa "Zikri Bitir" pill butonu ── */}
+        <Animated.View
+          style={[
+            styles.finishBtnWrap,
+            {
+              opacity: finishBtnAnim,
+              transform: [
+                {
+                  translateY: finishBtnAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [20, 0],
+                  }),
+                },
+                {
+                  scale: finishBtnAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.8, 1],
+                  }),
+                },
+              ],
+            },
+          ]}
+          pointerEvents={isOverTarget ? 'auto' : 'none'}
+        >
+          <TouchableOpacity
+            style={[
+              styles.finishBtn,
+              {
+                backgroundColor: isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder,
+                shadowColor: isNightMode ? currentTheme.nightGlowShadow : currentTheme.glowShadow,
+              },
+            ]}
+            onPress={handleFinishZikir}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.finishBtnIcon}>✔</Text>
+            <Text style={styles.finishBtnText}>{t.finishZikirBtn}</Text>
+          </TouchableOpacity>
+        </Animated.View>
+
         {/* ── Alt: KAYDET / ÜZERİNE EKLE + ZİKİRLERİM ── */}
         <View style={styles.bottomSection}>
           <ActionButton
-            label={activeZikir ? 'ÜZERİNE EKLE' : 'KAYDET'}
+            label={activeZikir ? t.addOnBtn : t.saveBtn}
             onPress={handleSaveOrUpdate}
           />
           <ActionButton
-            label="ZİKİRLERİM"
+            label={t.myZikirBtn}
             onPress={() => navigation.navigate('Zikirlerim')}
           />
         </View>
 
       </SafeAreaView>
+
+      <TargetReachedModal
+        visible={targetReachedVisible}
+        target={target}
+        theme={currentTheme}
+        isNightMode={isNightMode}
+        onClose={() => setTargetReachedVisible(false)}
+        onFinish={handleFinishZikir}
+      />
 
       <SaveModal
         visible={saveModalVisible}
@@ -260,8 +476,17 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
       <ThemeModal
         visible={themeModalVisible}
         currentTheme={currentTheme}
-        onSelectTheme={setCurrentTheme}
+        onSelectTheme={handleSelectTheme}
         onClose={() => setThemeModalVisible(false)}
+      />
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        subMessage={toast.subMessage}
+        accentColor={isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder}
+        glowColor={isNightMode ? currentTheme.nightGlowShadow : currentTheme.glowShadow}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
     </View>
   );
@@ -274,9 +499,20 @@ const RADIUS = 80;
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
+  fullScreenTouchLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1,
+  },
+
+
   safeArea: {
     flex: 1,
     justifyContent: 'space-between',
+    zIndex: 2,
   },
 
   /* Üst */
@@ -292,7 +528,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  /* Parlayan yeşil hâle — referanstaki brightness */
   greenGlow: {
     shadowColor: '#4CAF50',
     shadowOpacity: 0.9,
@@ -302,17 +537,15 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS + 8,
   },
 
-  /* Parlak yeşil dış yüzey */
   bodyOuter: {
     width: BODY_W + 16,
     height: BODY_H + 16,
     borderRadius: RADIUS + 8,
-    backgroundColor: '#5EC962',     // parlak yeşil kenar
+    backgroundColor: '#5EC962',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  /* Koyu siyah gövde */
   bodyInner: {
     width: BODY_W,
     height: BODY_H,
@@ -325,7 +558,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
 
-  /* "AKILLI ZİKİRMATİK" etiketi */
   label: {
     color: 'rgba(255,255,255,0.45)',
     fontSize: 9,
@@ -335,8 +567,10 @@ const styles = StyleSheet.create({
   },
 
   activeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 4,
     backgroundColor: 'rgba(76, 175, 80, 0.2)',
     borderRadius: 8,
     borderWidth: 1,
@@ -350,12 +584,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  /* LCD sarmalayıcı */
   displayWrap: {
     width: '100%',
   },
 
-  /* Büyük buton + küçük reset konumlandırması */
   buttonsArea: {
     width: '100%',
     alignItems: 'center',
@@ -364,7 +596,6 @@ const styles = StyleSheet.create({
     height: 158,
   },
 
-  /* Küçük reset: büyük butonun sağ üst köşesine konumluyoruz */
   resetPosition: {
     position: 'absolute',
     right: 28,
@@ -372,7 +603,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
-  /* Alt */
   bottomSection: {
     flexDirection: 'row',
     gap: 12,
@@ -380,6 +610,51 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     paddingTop: 8,
   },
+
+  finishBtnWrap: {
+    alignItems: 'center',
+    paddingBottom: 6,
+  },
+  finishBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    shadowOpacity: 0.6,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
+  },
+  finishBtnIcon: {
+    fontSize: 13,
+    color: '#000',
+    fontWeight: '900',
+  },
+  finishBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+    color: '#000',
+  },
+  undoPosition: {
+    position: 'absolute',
+    left: 28,
+    top: 0,
+    zIndex: 10,
+  },
+  undoBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+  },
 });
 
 export default CounterScreen;
+

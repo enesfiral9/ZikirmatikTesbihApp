@@ -14,11 +14,17 @@ import { colors } from '../../theme/colors';
 
 interface Props {
   item: Zikir;
+  isActive?: boolean;
   onSelect?: (item: Zikir) => void;
   onDelete: (id: number) => void;
 }
 
-const ZikirListItem: React.FC<Props> = ({ item, onSelect, onDelete }) => {
+const ZikirListItem: React.FC<Props> = ({
+  item,
+  isActive = false,
+  onSelect,
+  onDelete,
+}) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const handleMenu = () => {
@@ -38,13 +44,22 @@ const ZikirListItem: React.FC<Props> = ({ item, onSelect, onDelete }) => {
 
   return (
     <TouchableOpacity
-      style={styles.row}
+      style={[styles.row, isActive && styles.activeRow]}
       onPress={() => onSelect?.(item)}
       activeOpacity={0.7}
     >
       {/* Sol — isim + tarih */}
       <View style={styles.info}>
-        <Text style={styles.name}>{item.name}</Text>
+        <View style={styles.nameRow}>
+          <Text style={[styles.name, isActive && styles.activeName]}>
+            {item.name}
+          </Text>
+          {isActive && (
+            <View style={styles.activeTag}>
+              <Text style={styles.activeTagText}>Devam Ediliyor</Text>
+            </View>
+          )}
+        </View>
         {item.arabicName ? (
           <Text style={styles.arabic}>{item.arabicName}</Text>
         ) : null}
@@ -54,11 +69,15 @@ const ZikirListItem: React.FC<Props> = ({ item, onSelect, onDelete }) => {
         )}
       </View>
 
-      {/* Sağ — rozet + menü */}
+      {/* Sağ — rozet + menü veya play */}
       <View style={styles.right}>
         <ZikirBadge count={item.count} />
         <TouchableOpacity onPress={handleMenu} style={styles.menuBtn}>
-          <Ionicons name="menu" size={22} color={colors.primaryLight} />
+          <Ionicons
+            name={isActive ? 'play' : 'menu'}
+            size={22}
+            color={isActive ? colors.primaryMid : colors.primaryLight}
+          />
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -75,14 +94,42 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
     backgroundColor: colors.surface,
   },
+  activeRow: {
+    backgroundColor: '#F3F9F3',
+    borderLeftWidth: 4,
+    borderLeftColor: colors.primaryMid,
+  },
   info: {
     flex: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    marginBottom: 2,
   },
   name: {
     fontSize: 18,
     fontWeight: '600',
     color: colors.text,
-    marginBottom: 2,
+  },
+  activeName: {
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  activeTag: {
+    backgroundColor: 'rgba(46, 125, 50, 0.12)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(46, 125, 50, 0.25)',
+  },
+  activeTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primaryMid,
   },
   arabic: {
     fontSize: 14,

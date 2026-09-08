@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,23 +10,28 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { colors } from '../theme/colors';
 import { RootStackParamList } from '../types';
 import { useZikirDB } from '../hooks/useZikirDB';
 import ZikirListItem from '../components/ZikirList/ZikirListItem';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type Props = {
   navigation: StackNavigationProp<RootStackParamList, 'Zikirlerim'>;
 };
 
 const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
-  const { zikirler, loading, deleteZikir, refresh } = useZikirDB();
+  const { t } = useLanguage();
+  const { zikirler, activeZikirId, loading, deleteZikir, refresh } = useZikirDB();
 
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', refresh);
-    return unsubscribe;
-  }, [navigation, refresh]);
+  // Ekrana her gelindiğinde (focus) listeyi yenile
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
   return (
     <SafeAreaView style={styles.root}>
@@ -38,7 +43,7 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
         >
           <Ionicons name="arrow-back" size={24} color={colors.textOnDark} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Zikirlerim</Text>
+        <Text style={styles.headerTitle}>{t.myZikirTitle}</Text>
         <TouchableOpacity style={styles.infoBtn}>
           <Ionicons
             name="information-circle-outline"
@@ -50,7 +55,7 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Sarı banner */}
       <TouchableOpacity style={styles.banner} activeOpacity={0.85}>
-        <Text style={styles.bannerText}>Diğer Uygulamalarımız</Text>
+        <Text style={styles.bannerText}>{t.otherApps}</Text>
       </TouchableOpacity>
 
       {/* Liste */}
@@ -61,9 +66,9 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
       ) : zikirler.length === 0 ? (
         <View style={styles.centered}>
           <Ionicons name="list-outline" size={64} color={colors.border} />
-          <Text style={styles.emptyText}>Henüz kayıt yok</Text>
+          <Text style={styles.emptyText}>{t.emptyList}</Text>
           <Text style={styles.emptySubtext}>
-            Ana ekrandan KAYDET butonuna basarak zikir kaydedebilirsiniz.
+            {t.emptyListSub}
           </Text>
         </View>
       ) : (
@@ -73,6 +78,7 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
           renderItem={({ item }) => (
             <ZikirListItem
               item={item}
+              isActive={item.id === activeZikirId}
               onSelect={(selected) =>
                 navigation.navigate('Counter', { activeZikir: selected })
               }
@@ -86,6 +92,7 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
     </SafeAreaView>
   );
 };
+
 
 const styles = StyleSheet.create({
   root: {

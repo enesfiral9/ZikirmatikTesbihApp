@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 
 interface Props {
+  onOpenMenu: () => void;
   hapticsEnabled: boolean;
   onToggleHaptics: () => void;
   onOpenThemeModal: () => void;
@@ -16,13 +17,14 @@ const ICONS: {
   name: keyof typeof Ionicons.glyphMap;
   key: string;
 }[] = [
-  { name: 'star-outline',           key: 'star'      },
+  { name: 'menu-outline',            key: 'menu'      },
   { name: 'phone-portrait-outline',  key: 'haptics'   },
   { name: 'color-palette-outline',   key: 'theme'     },
   { name: 'sunny-outline',           key: 'nightMode' },
 ];
 
 const TopBar: React.FC<Props> = ({
+  onOpenMenu,
   hapticsEnabled,
   onToggleHaptics,
   onOpenThemeModal,
@@ -31,7 +33,7 @@ const TopBar: React.FC<Props> = ({
   topBtnBg,
 }) => {
   const handlers: Record<string, () => void> = {
-    star:      () => {},
+    menu:      onOpenMenu,
     haptics:   onToggleHaptics,
     theme:     onOpenThemeModal,
     nightMode: onToggleNightMode,

@@ -4,26 +4,37 @@ import * as repo from '../database/zikirRepository';
 
 export const useZikirDB = () => {
   const [zikirler, setZikirler] = useState<Zikir[]>([]);
+  const [activeZikirId, setActiveZikirIdState] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await repo.getAll();
+      const [data, activeId] = await Promise.all([
+        repo.getAll(),
+        repo.getActiveZikirId(),
+      ]);
       setZikirler(data);
+      setActiveZikirIdState(activeId);
+    } catch (e) {
+      console.error('useZikirDB refresh error:', e);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // İlk yüklemede bir kez çek
   useEffect(() => {
     refresh();
-  }, [refresh]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const save = useCallback(
     async (formData: ZikirFormData, count: number): Promise<Zikir> => {
       const id = await repo.insert(formData, count);
-      await refresh();
+      await repo.setActiveZikirId(id);
+      setActiveZikirIdState(id);
+      // refresh() çağrısını burada yapmıyoruz; çağıran ekran gerekirse yapabilir
       return {
         id,
         name: formData.name,
@@ -33,7 +44,7 @@ export const useZikirDB = () => {
         createdAt: new Date().toISOString(),
       };
     },
-    [refresh]
+    []
   );
 
   const updateZikir = useCallback(
@@ -54,6 +65,7 @@ export const useZikirDB = () => {
 
   const setActiveZikirId = useCallback(async (id: number | null) => {
     await repo.setActiveZikirId(id);
+    setActiveZikirIdState(id);
   }, []);
 
   const getLastActiveZikir = useCallback(async (): Promise<Zikir | null> => {
@@ -62,6 +74,7 @@ export const useZikirDB = () => {
 
   return {
     zikirler,
+    activeZikirId,
     loading,
     save,
     updateZikir,
