@@ -1,4 +1,4 @@
-import { getDB, resetDB } from './db';
+import { SQLiteDatabase } from 'expo-sqlite';
 import { Zikir, ZikirFormData } from '../types';
 
 const formatDate = (iso: string): string => {
@@ -11,201 +11,189 @@ const formatDate = (iso: string): string => {
   return `${day}.${month}.${year} ${hours}:${mins}`;
 };
 
-/**
- * Android'de NullPointerException gelirse bağlantıyı sıfırlayıp
- * bir kez daha dener. Veri kaybını önler.
- */
-const withDB = async <T>(fn: (db: Awaited<ReturnType<typeof getDB>>) => Promise<T>): Promise<T> => {
-  try {
-    const db = await getDB();
-    return await fn(db);
-  } catch (err: any) {
-    const msg: string = err?.message ?? '';
-    // NullPointerException veya "database is closed" hatası — bağlantıyı yenile
-    if (msg.includes('NullPointerException') || msg.includes('database is closed') || msg.includes('prepareAsync')) {
-      console.warn('[DB] Bağlantı hatası, yeniden açılıyor...', msg);
-      resetDB();
-      const freshDb = await getDB();
-      return await fn(freshDb);
-    }
-    throw err;
-  }
+// ── CRUD ─────────────────────────────────────────────────────────────────────
+
+export const getAll = async (db: SQLiteDatabase): Promise<Zikir[]> => {
+  const rows = await db.getAllAsync<any>(
+    'SELECT * FROM zikirler ORDER BY created_at DESC'
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    arabicName: r.arabic_name,
+    count: r.count,
+    target: r.target,
+    createdAt: formatDate(r.created_at),
+  }));
 };
 
-export const getAll = async (): Promise<Zikir[]> => {
-  return withDB(async (db) => {
-    const rows = await db.getAllAsync<any>(
-      'SELECT * FROM zikirler ORDER BY created_at DESC'
-    );
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      arabicName: r.arabic_name,
-      count: r.count,
-      target: r.target,
-      createdAt: formatDate(r.created_at),
-    }));
-  });
+export const insert = async (
+  db: SQLiteDatabase,
+  data: ZikirFormData,
+  count: number
+): Promise<number> => {
+  const result = await db.runAsync(
+    `INSERT INTO zikirler (name, arabic_name, count, target, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    data.name,
+    data.arabicName ?? '',
+    count,
+    data.target,
+    new Date().toISOString()
+  );
+  return result.lastInsertRowId;
 };
 
-export const insert = async (data: ZikirFormData, count: number): Promise<number> => {
-  return withDB(async (db) => {
-    const result = await db.runAsync(
-      `INSERT INTO zikirler (name, arabic_name, count, target, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+export const update = async (
+  db: SQLiteDatabase,
+  id: number,
+  count: number,
+  data?: ZikirFormData
+): Promise<void> => {
+  if (data) {
+    await db.runAsync(
+      'UPDATE zikirler SET name = ?, arabic_name = ?, count = ?, target = ? WHERE id = ?',
       data.name,
       data.arabicName ?? '',
       count,
       data.target,
-      new Date().toISOString()
+      id
     );
-    return result.lastInsertRowId;
-  });
+  } else {
+    await db.runAsync('UPDATE zikirler SET count = ? WHERE id = ?', count, id);
+  }
 };
 
-export const update = async (id: number, count: number, data?: ZikirFormData): Promise<void> => {
-  return withDB(async (db) => {
-    if (data) {
-      await db.runAsync(
-        'UPDATE zikirler SET name = ?, arabic_name = ?, count = ?, target = ? WHERE id = ?',
-        data.name,
-        data.arabicName ?? '',
-        count,
-        data.target,
-        id
-      );
-    } else {
-      await db.runAsync('UPDATE zikirler SET count = ? WHERE id = ?', count, id);
-    }
-  });
+export const remove = async (db: SQLiteDatabase, id: number): Promise<void> => {
+  await db.runAsync('DELETE FROM zikirler WHERE id = ?', id);
+  const activeId = await getActiveZikirId(db);
+  if (activeId === id) {
+    await setActiveZikirId(db, null);
+  }
 };
 
-export const remove = async (id: number): Promise<void> => {
-  return withDB(async (db) => {
-    await db.runAsync('DELETE FROM zikirler WHERE id = ?', id);
-    // Eğer silinen zikir aktif olan zikirse, ayarı temizle
-    const activeId = await getActiveZikirId();
-    if (activeId === id) {
-      await setActiveZikirId(null);
-    }
-  });
+// ── Settings ──────────────────────────────────────────────────────────────────
+
+export const getSetting = async (
+  db: SQLiteDatabase,
+  key: string
+): Promise<string | null> => {
+  const row = await db.getFirstAsync<any>(
+    'SELECT value FROM settings WHERE key = ?',
+    key
+  );
+  return row?.value ?? null;
 };
 
-export const setActiveZikirId = async (id: number | null): Promise<void> => {
-  return withDB(async (db) => {
-    await db.runAsync(
-      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
-      'active_zikir_id',
-      id !== null ? String(id) : 'none'
-    );
-  });
+export const setSetting = async (
+  db: SQLiteDatabase,
+  key: string,
+  value: string
+): Promise<void> => {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+    key,
+    value
+  );
 };
 
-export const getActiveZikirId = async (): Promise<number | null> => {
-  return withDB(async (db) => {
-    const row = await db.getFirstAsync<any>(
-      'SELECT value FROM settings WHERE key = ?',
-      'active_zikir_id'
-    );
-    if (row && row.value) {
-      if (row.value === 'none') return null;
-      return parseInt(row.value, 10);
-    }
-    // Ayar hiç kaydedilmemişse null döndür (ilk kurulum)
-    return null;
-  });
+// ── Active zikir ──────────────────────────────────────────────────────────────
+
+export const setActiveZikirId = async (
+  db: SQLiteDatabase,
+  id: number | null
+): Promise<void> => {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+    'active_zikir_id',
+    id !== null ? String(id) : 'none'
+  );
 };
 
-export const getLastActiveZikir = async (): Promise<Zikir | null> => {
-  return withDB(async (db) => {
-    const activeId = await getActiveZikirId();
-
-    // active_zikir_id açıkça 'none' ise (null döndü) zikir yükleme
-    if (activeId === null) return null;
-
-    const row = await db.getFirstAsync<any>('SELECT * FROM zikirler WHERE id = ?', activeId);
-    if (!row) return null;
-
-    return {
-      id: row.id,
-      name: row.name,
-      arabicName: row.arabic_name,
-      count: row.count,
-      target: row.target,
-      createdAt: formatDate(row.created_at),
-    };
-  });
-};
-export const getSetting = async (key: string): Promise<string | null> => {
-  return withDB(async (db) => {
-    const row = await db.getFirstAsync<any>(
-      'SELECT value FROM settings WHERE key = ?',
-      key
-    );
-    return row?.value ?? null;
-  });
+export const getActiveZikirId = async (
+  db: SQLiteDatabase
+): Promise<number | null> => {
+  const row = await db.getFirstAsync<any>(
+    'SELECT value FROM settings WHERE key = ?',
+    'active_zikir_id'
+  );
+  if (row && row.value) {
+    if (row.value === 'none') return null;
+    return parseInt(row.value, 10);
+  }
+  return null;
 };
 
-export const setSetting = async (key: string, value: string): Promise<void> => {
-  return withDB(async (db) => {
-    await db.runAsync(
-      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
-      key,
-      value
-    );
-  });
+export const getLastActiveZikir = async (
+  db: SQLiteDatabase
+): Promise<Zikir | null> => {
+  const activeId = await getActiveZikirId(db);
+  if (activeId === null) return null;
+
+  const row = await db.getFirstAsync<any>(
+    'SELECT * FROM zikirler WHERE id = ?',
+    activeId
+  );
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    name: row.name,
+    arabicName: row.arabic_name,
+    count: row.count,
+    target: row.target,
+    createdAt: formatDate(row.created_at),
+  };
 };
 
-export const getThemeId = async (): Promise<string> => {
-  const val = await getSetting('theme_id');
+// ── Theme / Night mode / Haptics / Touch ────────────────────────────────────
+
+export const getThemeId = async (db: SQLiteDatabase): Promise<string> => {
+  const val = await getSetting(db, 'theme_id');
   return val ?? 'emerald';
 };
 
-export const setThemeId = async (id: string): Promise<void> => {
-  return setSetting('theme_id', id);
-};
+export const setThemeId = async (
+  db: SQLiteDatabase,
+  id: string
+): Promise<void> => setSetting(db, 'theme_id', id);
 
-export const getNightMode = async (): Promise<boolean> => {
-  const val = await getSetting('night_mode');
+export const getNightMode = async (db: SQLiteDatabase): Promise<boolean> => {
+  const val = await getSetting(db, 'night_mode');
   return val === '1';
 };
 
-export const setNightMode = async (enabled: boolean): Promise<void> => {
-  return setSetting('night_mode', enabled ? '1' : '0');
-};
+export const setNightMode = async (
+  db: SQLiteDatabase,
+  enabled: boolean
+): Promise<void> => setSetting(db, 'night_mode', enabled ? '1' : '0');
 
 export type HapticsIntensity = 'off' | 'light' | 'medium' | 'heavy';
 
-export const getHapticsIntensity = async (): Promise<HapticsIntensity> => {
-  const val = await getSetting('haptics_intensity');
+export const getHapticsIntensity = async (
+  db: SQLiteDatabase
+): Promise<HapticsIntensity> => {
+  const val = await getSetting(db, 'haptics_intensity');
   if (val === 'off' || val === 'light' || val === 'medium' || val === 'heavy') {
     return val;
   }
-  // Eski 'haptics_enabled' ayarına geri dön (geriye dönük uyumluluk)
-  const old = await getSetting('haptics_enabled');
+  const old = await getSetting(db, 'haptics_enabled');
   return old === '0' ? 'off' : 'medium';
 };
 
-export const setHapticsIntensity = async (intensity: HapticsIntensity): Promise<void> => {
-  return setSetting('haptics_intensity', intensity);
-};
+export const setHapticsIntensity = async (
+  db: SQLiteDatabase,
+  intensity: HapticsIntensity
+): Promise<void> => setSetting(db, 'haptics_intensity', intensity);
 
-/** @deprecated Geriye dönük uyumluluk için bırakıldı */
-export const getHapticsEnabled = async (): Promise<boolean> => {
-  const intensity = await getHapticsIntensity();
-  return intensity !== 'off';
-};
-
-/** @deprecated Geriye dönük uyumluluk için bırakıldı */
-export const setHapticsEnabled = async (enabled: boolean): Promise<void> => {
-  return setHapticsIntensity(enabled ? 'medium' : 'off');
-};
-
-export const getFullScreenTouchEnabled = async (): Promise<boolean> => {
-  const val = await getSetting('fullscreen_touch');
+export const getFullScreenTouchEnabled = async (
+  db: SQLiteDatabase
+): Promise<boolean> => {
+  const val = await getSetting(db, 'fullscreen_touch');
   return val === '1';
 };
 
-export const setFullScreenTouchEnabled = async (enabled: boolean): Promise<void> => {
-  return setSetting('fullscreen_touch', enabled ? '1' : '0');
-};
+export const setFullScreenTouchEnabled = async (
+  db: SQLiteDatabase,
+  enabled: boolean
+): Promise<void> => setSetting(db, 'fullscreen_touch', enabled ? '1' : '0');

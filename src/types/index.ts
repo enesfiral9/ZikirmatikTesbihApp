@@ -17,4 +17,5 @@ export type RootStackParamList = {
   Counter: { activeZikir?: Zikir } | undefined;
   Zikirlerim: undefined;
   Settings: undefined;
+  PrivacyPolicy: undefined;
 };

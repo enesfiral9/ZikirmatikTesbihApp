@@ -18,6 +18,9 @@ interface Props {
   visible: boolean;
   currentCount: number;
   activeZikir?: Zikir | null;
+  defaultName?: string;
+  defaultArabicName?: string;
+  defaultTarget?: number;
   onSave: (data: ZikirFormData) => void;
   onCancel: () => void;
 }
@@ -37,6 +40,9 @@ const SaveModal: React.FC<Props> = ({
   visible,
   currentCount,
   activeZikir,
+  defaultName,
+  defaultArabicName,
+  defaultTarget,
   onSave,
   onCancel,
 }) => {
@@ -60,11 +66,16 @@ const SaveModal: React.FC<Props> = ({
           setUseCustomTarget(true);
         }
       } else {
-        setName('');
-        setArabicName('');
-        setTarget(33);
-        setCustomTarget('');
-        setUseCustomTarget(false);
+        setName(defaultName ?? '');
+        setArabicName(defaultArabicName ?? '');
+        const t = defaultTarget ?? 33;
+        if (PRESET_TARGETS.includes(t)) {
+          setTarget(t);
+          setUseCustomTarget(false);
+        } else {
+          setCustomTarget(String(t));
+          setUseCustomTarget(true);
+        }
       }
     }
   }, [visible, activeZikir]);

@@ -1,16 +1,14 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Alert,
-  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Zikir } from '../../types';
 import ZikirBadge from './ZikirBadge';
-import { colors } from '../../theme/colors';
 
 interface Props {
   item: Zikir;
@@ -25,8 +23,6 @@ const ZikirListItem: React.FC<Props> = ({
   onSelect,
   onDelete,
 }) => {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
   const handleMenu = () => {
     Alert.alert(item.name, item.arabicName ? item.arabicName : undefined, [
       {
@@ -48,6 +44,9 @@ const ZikirListItem: React.FC<Props> = ({
       onPress={() => onSelect?.(item)}
       activeOpacity={0.7}
     >
+      {/* Aktifse sol şerit */}
+      {isActive && <View style={styles.activeStripe} />}
+
       {/* Sol — isim + tarih */}
       <View style={styles.info}>
         <View style={styles.nameRow}>
@@ -56,7 +55,7 @@ const ZikirListItem: React.FC<Props> = ({
           </Text>
           {isActive && (
             <View style={styles.activeTag}>
-              <Text style={styles.activeTagText}>Devam Ediliyor</Text>
+              <Text style={styles.activeTagText}>▶ Devam</Text>
             </View>
           )}
         </View>
@@ -69,14 +68,14 @@ const ZikirListItem: React.FC<Props> = ({
         )}
       </View>
 
-      {/* Sağ — rozet + menü veya play */}
+      {/* Sağ — rozet + menü */}
       <View style={styles.right}>
         <ZikirBadge count={item.count} />
         <TouchableOpacity onPress={handleMenu} style={styles.menuBtn}>
           <Ionicons
-            name={isActive ? 'play' : 'menu'}
-            size={22}
-            color={isActive ? colors.primaryMid : colors.primaryLight}
+            name={isActive ? 'play-circle' : 'menu'}
+            size={24}
+            color={isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)'}
           />
         </TouchableOpacity>
       </View>
@@ -91,13 +90,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'transparent',
+    position: 'relative',
   },
   activeRow: {
-    backgroundColor: '#F3F9F3',
-    borderLeftWidth: 4,
-    borderLeftColor: colors.primaryMid,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  activeStripe: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 3,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    borderRadius: 2,
   },
   info: {
     flex: 1,
@@ -110,40 +117,41 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   name: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
-    color: colors.text,
+    color: 'rgba(255,255,255,0.9)',
   },
   activeName: {
-    fontWeight: '700',
-    color: colors.primaryDark,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   activeTag: {
-    backgroundColor: 'rgba(46, 125, 50, 0.12)',
-    paddingHorizontal: 6,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(46, 125, 50, 0.25)',
+    borderColor: 'rgba(255,255,255,0.25)',
   },
   activeTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primaryMid,
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
   arabic: {
     fontSize: 14,
-    color: colors.primaryMid,
-    marginBottom: 2,
+    color: 'rgba(255,255,255,0.6)',
+    marginBottom: 3,
     fontStyle: 'italic',
   },
   date: {
     fontSize: 12,
-    color: colors.textSecondary,
+    color: 'rgba(255,255,255,0.4)',
   },
   target: {
     fontSize: 11,
-    color: colors.primaryLight,
+    color: 'rgba(255,255,255,0.5)',
     marginTop: 2,
   },
   right: {

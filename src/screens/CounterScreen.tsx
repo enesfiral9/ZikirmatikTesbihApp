@@ -19,6 +19,7 @@ import * as repo from '../database/zikirRepository';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSQLiteContext } from 'expo-sqlite';
 
 import TopBar from '../components/ui/TopBar';
 import ActionButton from '../components/ui/ActionButton';
@@ -30,10 +31,12 @@ import ThemeModal from '../components/modals/ThemeModal';
 import TargetReachedModal from '../components/modals/TargetReachedModal';
 import Toast from '../components/ui/Toast';
 import ZikirParticles from '../components/ui/ZikirParticles';
+import FridayCumaBanner from '../components/ui/FridayCumaBanner';
 
 import { useCounter } from '../hooks/useCounter';
 import { useHaptics } from '../hooks/useHaptics';
 import { useZikirDB } from '../hooks/useZikirDB';
+import { isTodayFriday } from '../notifications/fridayNotification';
 
 type Props = {
   navigation: StackNavigationProp<RootStackParamList, 'Counter'>;
@@ -43,7 +46,8 @@ type Props = {
 
 const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   useKeepAwake();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const db = useSQLiteContext();
 
   const [activeZikir, setActiveZikir] = useState<Zikir | null>(null);
   const [target, setTarget] = useState(33);
@@ -54,6 +58,8 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [appReady, setAppReady] = useState(false);
   const [targetReachedVisible, setTargetReachedVisible] = useState(false);
   const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
+  const [fridayBannerDismissed, setFridayBannerDismissed] = useState(false);
+  const showFridayBanner = isTodayFriday() && !fridayBannerDismissed;
   const autoSavePromptShown = useRef(false);
   const justFinished = useRef(false);
   const finishBtnAnim = useRef(new Animated.Value(0)).current;
@@ -77,10 +83,44 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     setTargetReachedVisible(true);
   }, [haptics]);
 
-  const { count, setCount, increment, decrement, reset, markTargetReached } = useCounter({
+  const { count, setCount, isLocked, unlock, increment, decrement, reset, markTargetReached } = useCounter({
     target,
     onTargetReached: handleTargetReached,
   });
+
+  // Sayım anında DB'ye yansıtılmadığından, aktif zikir varken ekran tekrar
+  // odaklandığında (menüden dönüş) hangi count'un geçerli olduğunu bilmek için
+  // ref ile tutuyoruz.
+  const activeZikirRef = useRef<Zikir | null>(null);
+  const countRef = useRef<number>(0);
+
+  // activeZikir ve count değiştikçe ref'leri güncelle
+  useEffect(() => {
+    activeZikirRef.current = activeZikir;
+  }, [activeZikir]);
+
+  useEffect(() => {
+    countRef.current = count;
+  }, [count]);
+
+  // Cuma banner'ının bugün kapatılıp kapatılmadığını kontrol etmek için tarih formatı
+  const getTodayDateStr = (): string => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const handleDismissFridayBanner = useCallback(async () => {
+    setFridayBannerDismissed(true);
+    try {
+      const todayStr = getTodayDateStr();
+      await repo.setSetting(db, 'friday_banner_dismissed_date', todayStr);
+    } catch (e) {
+      console.warn('[CounterScreen] Error saving friday banner dismissed date:', e);
+    }
+  }, [db]);
 
   // Ekran odağa geldiğinde veya ilk açılışta verileri senkronize et
   useFocusEffect(
@@ -88,13 +128,14 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
       let isMounted = true;
 
       Promise.all([
-        repo.getThemeId(),
-        repo.getNightMode(),
-        repo.getFullScreenTouchEnabled(),
+        repo.getThemeId(db),
+        repo.getNightMode(db),
+        repo.getFullScreenTouchEnabled(db),
+        repo.getSetting(db, 'friday_banner_dismissed_date'),
         route.params?.activeZikir
           ? Promise.resolve(route.params.activeZikir as Zikir)
           : getLastActiveZikir(),
-      ]).then(([themeId, nightMode, fst, lastZikir]) => {
+      ]).then(([themeId, nightMode, fst, dismissedDate, lastZikir]) => {
         if (!isMounted) return;
 
         const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
@@ -103,48 +144,67 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         setFullScreenTouchEnabled(fst);
         hapticsRefreshRef.current();
 
+        const todayStr = getTodayDateStr();
+        if (dismissedDate === todayStr) {
+          setFridayBannerDismissed(true);
+        }
+
         if (route.params?.activeZikir) {
+          // Zikirlerim ekranından seçilerek gelindi — yeni zikiri yükle
           const z = route.params.activeZikir as Zikir;
           setActiveZikir(z);
           setActiveZikirId(z.id);
           setCount(z.count);
           const trg = z.target || 33;
           setTarget(trg);
-          if (trg > 0 && z.count >= trg) markTargetReached();
+          if (trg > 0 && z.count >= trg) markTargetReached(z.count);
           // Parametreyi sıfırla ki tekrarlayan renderlarda takılmasın
           navigation.setParams({ activeZikir: undefined });
+        } else if (activeZikirRef.current) {
+          // Ekranda zaten aktif bir zikir var (menüden geri dönüş gibi).
+          // Sayım state'i React'ta doğru değerde — DB'den eski değeri yükleme,
+          // sadece görsel ayarları güncelledik, başka bir şey yapmaya gerek yok.
+          setAppReady(true);
+          return;
         } else if (lastZikir && !justFinished.current) {
+          // İlk açılış veya sıfırlandıktan sonra — DB'deki son aktif zikiri yükle
           setActiveZikir(lastZikir);
           setActiveZikirId(lastZikir.id);
           setCount(lastZikir.count);
           const trg = lastZikir.target || 33;
           setTarget(trg);
-          if (trg > 0 && lastZikir.count >= trg) markTargetReached();
+          if (trg > 0 && lastZikir.count >= trg) markTargetReached(lastZikir.count);
         }
 
         setAppReady(true);
+      }).catch((e) => {
+        // Dev modunda React StrictMode remount nedeniyle DB kısa süre kapanabilir.
+        // Bu durumda hata sessizce yutulur; bileşen ikinci kez mount olunca tekrar dener.
+        if (isMounted) {
+          console.warn('[CounterScreen] useFocusEffect DB error (genellikle StrictMode):', e?.message);
+        }
       });
 
       return () => {
         isMounted = false;
       };
-    }, [route.params?.activeZikir, getLastActiveZikir, setActiveZikirId, setCount, markTargetReached, navigation])
+    }, [db, route.params?.activeZikir, getLastActiveZikir, setActiveZikirId, setCount, markTargetReached, navigation])
   );
 
   // Tema değişince DB'ye kaydet
   const handleSelectTheme = useCallback((theme: Theme) => {
     setCurrentTheme(theme);
-    repo.setThemeId(theme.id);
-  }, []);
+    repo.setThemeId(db, theme.id);
+  }, [db]);
 
   // Gece modu değişince DB'ye kaydet
   const handleToggleNightMode = useCallback(() => {
     setIsNightMode((prev) => {
       const next = !prev;
-      repo.setNightMode(next);
+      repo.setNightMode(db, next);
       return next;
     });
-  }, []);
+  }, [db]);
 
   const handleIncrement = useCallback(() => {
     increment();
@@ -192,6 +252,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         style: 'destructive',
         onPress: () => {
           reset();
+          setTarget(0);
           setActiveZikir(null);
           setActiveZikirId(null);
           autoSavePromptShown.current = false;
@@ -219,10 +280,12 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
             ? { ...prev, name: data.name, arabicName: data.arabicName, target: data.target, count }
             : null
         );
+        setTarget(data.target || 33);
         setSaveModalVisible(false);
       } else {
         const created = await save(data, count);
         setActiveZikir(created);
+        setTarget(data.target || 33);
         setSaveModalVisible(false);
       }
     },
@@ -235,13 +298,14 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     }
     justFinished.current = true;
     setTargetReachedVisible(false);
+    unlock();
     reset();
     setActiveZikir(null);
     setActiveZikirId(null);
     autoSavePromptShown.current = false;
     // Kısa süre sonra bayrağı kaldır (ekran tekrar focuslandığında DB'den yüklensin)
     setTimeout(() => { justFinished.current = false; }, 500);
-  }, [activeZikir, count, updateZikir, reset, setActiveZikirId]);
+  }, [activeZikir, count, updateZikir, reset, unlock, setActiveZikirId]);
 
   if (!appReady) {
     return (
@@ -277,7 +341,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
       )}
 
       {/* Tam Ekran Dokunma Katmanı — TopBar erişilebilir kalması için alt katmanda */}
-      {fullScreenTouchEnabled && (
+      {fullScreenTouchEnabled && !isLocked && (
         <TouchableOpacity
           style={styles.fullScreenTouchLayer}
           activeOpacity={1}
@@ -394,7 +458,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                       />
                     </TouchableOpacity>
                   </View>
-                  <CounterButton onPress={handleIncrement} />
+                  <CounterButton onPress={handleIncrement} disabled={isLocked} />
                 </View>
 
               </View>
@@ -442,15 +506,36 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           </TouchableOpacity>
         </Animated.View>
 
+        {/* ── Cuma Salavatı Banner ── */}
+        {showFridayBanner && (
+          <FridayCumaBanner
+            language={language as 'tr' | 'en'}
+            onDismiss={handleDismissFridayBanner}
+            onStartSalawat={() => {
+              handleDismissFridayBanner();
+              setTarget(100);
+              setActiveZikir(null);
+              setActiveZikirId(null);
+              reset();
+              // SaveModal'ı Cuma Salavatı ile hazır aç
+              setTimeout(() => setSaveModalVisible(true), 300);
+            }}
+          />
+        )}
+
         {/* ── Alt: KAYDET / ÜZERİNE EKLE + ZİKİRLERİM ── */}
         <View style={styles.bottomSection}>
           <ActionButton
             label={activeZikir ? t.addOnBtn : t.saveBtn}
             onPress={handleSaveOrUpdate}
+            theme={currentTheme}
+            isNightMode={isNightMode}
           />
           <ActionButton
             label={t.myZikirBtn}
             onPress={() => navigation.navigate('Zikirlerim')}
+            theme={currentTheme}
+            isNightMode={isNightMode}
           />
         </View>
 
@@ -461,7 +546,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         target={target}
         theme={currentTheme}
         isNightMode={isNightMode}
-        onClose={() => setTargetReachedVisible(false)}
+        onClose={() => { setTargetReachedVisible(false); unlock(); }}
         onFinish={handleFinishZikir}
       />
 

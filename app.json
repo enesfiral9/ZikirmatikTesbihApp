@@ -2,23 +2,26 @@
   "expo": {
     "name": "Zikirmatik: Tesbih",
     "slug": "zikirmatik-tesbih",
-    "version": "1.0.3",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D2B10"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.zikirmatik.tesbihapp",
-      "buildNumber": "5"
+      "buildNumber": "8"
     },
     "android": {
       "package": "com.zikirmatik.tesbihapp",
-      "versionCode": 5,
+      "versionCode": 10,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -30,13 +33,33 @@
     },
     "plugins": [
       "expo-sqlite",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font",
+      "expo-splash-screen",
+      "./plugins/withAdIdPermission",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#1E6B24",
+          "androidMode": "default",
+          "androidCollapsedTitle": "Zikirmatik"
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "670fb56f-6655-4eb0-9cc6-0e42c3a7d46d"
       }
     },
-    "owner": "ensfiral"
+    "owner": "ensfiral",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/670fb56f-6655-4eb0-9cc6-0e42c3a7d46d",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

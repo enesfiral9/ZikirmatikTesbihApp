@@ -3,9 +3,10 @@ import { TouchableOpacity, StyleSheet, Animated, View } from 'react-native';
 
 interface Props {
   onPress: () => void;
+  disabled?: boolean;
 }
 
-const CounterButton: React.FC<Props> = ({ onPress }) => {
+const CounterButton: React.FC<Props> = ({ onPress, disabled = false }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -27,12 +28,13 @@ const CounterButton: React.FC<Props> = ({ onPress }) => {
   };
 
   return (
-    <Animated.View style={[styles.wrap, { transform: [{ scale: scaleAnim }] }]}>
+    <Animated.View style={[styles.wrap, { transform: [{ scale: scaleAnim }], opacity: disabled ? 0.35 : 1 }]}>
       <TouchableOpacity
         activeOpacity={1}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        onPress={onPress}
+        onPressIn={disabled ? undefined : handlePressIn}
+        onPressOut={disabled ? undefined : handlePressOut}
+        onPress={disabled ? undefined : onPress}
+        disabled={disabled}
         style={styles.btn}
       >
         {/* En dış gölge halkası */}

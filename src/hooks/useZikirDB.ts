@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
 import { Zikir, ZikirFormData } from '../types';
 import * as repo from '../database/zikirRepository';
 
 export const useZikirDB = () => {
+  const db = useSQLiteContext();
   const [zikirler, setZikirler] = useState<Zikir[]>([]);
   const [activeZikirId, setActiveZikirIdState] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -11,8 +13,8 @@ export const useZikirDB = () => {
     setLoading(true);
     try {
       const [data, activeId] = await Promise.all([
-        repo.getAll(),
-        repo.getActiveZikirId(),
+        repo.getAll(db),
+        repo.getActiveZikirId(db),
       ]);
       setZikirler(data);
       setActiveZikirIdState(activeId);
@@ -21,20 +23,17 @@ export const useZikirDB = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [db]);
 
-  // İlk yüklemede bir kez çek
   useEffect(() => {
     refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refresh]);
 
   const save = useCallback(
     async (formData: ZikirFormData, count: number): Promise<Zikir> => {
-      const id = await repo.insert(formData, count);
-      await repo.setActiveZikirId(id);
+      const id = await repo.insert(db, formData, count);
+      await repo.setActiveZikirId(db, id);
       setActiveZikirIdState(id);
-      // refresh() çağrısını burada yapmıyoruz; çağıran ekran gerekirse yapabilir
       return {
         id,
         name: formData.name,
@@ -44,33 +43,36 @@ export const useZikirDB = () => {
         createdAt: new Date().toISOString(),
       };
     },
-    []
+    [db]
   );
 
   const updateZikir = useCallback(
     async (id: number, count: number, formData?: ZikirFormData) => {
-      await repo.update(id, count, formData);
+      await repo.update(db, id, count, formData);
       await refresh();
     },
-    [refresh]
+    [db, refresh]
   );
 
   const deleteZikir = useCallback(
     async (id: number) => {
-      await repo.remove(id);
+      await repo.remove(db, id);
       await refresh();
     },
-    [refresh]
+    [db, refresh]
   );
 
-  const setActiveZikirId = useCallback(async (id: number | null) => {
-    await repo.setActiveZikirId(id);
-    setActiveZikirIdState(id);
-  }, []);
+  const setActiveZikirId = useCallback(
+    async (id: number | null) => {
+      await repo.setActiveZikirId(db, id);
+      setActiveZikirIdState(id);
+    },
+    [db]
+  );
 
   const getLastActiveZikir = useCallback(async (): Promise<Zikir | null> => {
-    return await repo.getLastActiveZikir();
-  }, []);
+    return await repo.getLastActiveZikir(db);
+  }, [db]);
 
   return {
     zikirler,

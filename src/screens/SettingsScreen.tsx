@@ -23,6 +23,7 @@ import * as repo from '../database/zikirRepository';
 import { HapticsIntensity } from '../database/zikirRepository';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Language } from '../constants/translations';
+import { useSQLiteContext } from 'expo-sqlite';
 
 type Props = {
   navigation: StackNavigationProp<RootStackParamList, 'Settings'>;
@@ -91,6 +92,7 @@ const RowItem = ({
 
 const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const { language, t, setLanguage } = useLanguage();
+  const db = useSQLiteContext();
   const [fullScreenTouch, setFullScreenTouch] = useState(false);
   const [hapticsIntensity, setHapticsIntensityState] = useState<HapticsIntensity>('medium');
   const [isNightMode, setIsNightMode] = useState(false);
@@ -98,10 +100,10 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
   useEffect(() => {
     Promise.all([
-      repo.getThemeId(),
-      repo.getNightMode(),
-      repo.getHapticsIntensity(),
-      repo.getFullScreenTouchEnabled(),
+      repo.getThemeId(db),
+      repo.getNightMode(db),
+      repo.getHapticsIntensity(db),
+      repo.getFullScreenTouchEnabled(db),
     ]).then(([themeId, nightMode, haptics, fst]) => {
       const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
       setCurrentTheme(found);
@@ -113,7 +115,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleSetHaptics = (intensity: HapticsIntensity) => {
     setHapticsIntensityState(intensity);
-    repo.setHapticsIntensity(intensity);
+    repo.setHapticsIntensity(db, intensity);
   };
 
   const accentColor = isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder;
@@ -245,7 +247,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
                   value={fullScreenTouch}
                   onValueChange={(val) => {
                     setFullScreenTouch(val);
-                    repo.setFullScreenTouchEnabled(val);
+                    repo.setFullScreenTouchEnabled(db, val);
                   }}
                   trackColor={{ false: '#444', true: accentColor }}
                   thumbColor={fullScreenTouch ? '#FFF' : '#888'}
@@ -329,11 +331,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               iconColor="#8E8E93"
               label={t.privacyPolicy}
               sublabel={t.dataPrivacy}
-              onPress={() =>
-                Linking.openURL(
-                  'https://enesfiral9.github.io/gizlilikpolitikasi-zikirmatik/'
-                ).catch(() => Alert.alert(t.privacyPolicy, 'https://enesfiral9.github.io/gizlilikpolitikasi-zikirmatik/'))
-              }
+              onPress={() => navigation.navigate('PrivacyPolicy')}
               showDivider={false}
             />
           </View>

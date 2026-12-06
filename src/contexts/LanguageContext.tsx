@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Language, translations } from '../constants/translations';
 import * as repo from '../database/zikirRepository';
+import { useSQLiteContext } from 'expo-sqlite';
 
 interface LanguageContextValue {
   language: Language;
@@ -15,21 +16,21 @@ const LanguageContext = createContext<LanguageContextValue>({
 });
 
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
+  const db = useSQLiteContext();
   const [language, setLanguageState] = useState<Language>('tr');
 
-  // Uygulama başlangıcında DB'den dil ayarını oku
   useEffect(() => {
-    repo.getSetting('app_language').then((val) => {
+    repo.getSetting(db, 'app_language').then((val) => {
       if (val === 'tr' || val === 'en') {
         setLanguageState(val);
       }
     });
-  }, []);
+  }, [db]);
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
-    repo.setSetting('app_language', lang);
-  }, []);
+    repo.setSetting(db, 'app_language', lang);
+  }, [db]);
 
   return (
     <LanguageContext.Provider value={{ language, t: translations[language], setLanguage }}>

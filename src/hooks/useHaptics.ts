@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import * as repo from '../database/zikirRepository';
 import { HapticsIntensity } from '../database/zikirRepository';
@@ -13,12 +14,12 @@ const intensityToStyle: Record<
 };
 
 export const useHaptics = () => {
+  const db = useSQLiteContext();
   const [intensity, setIntensity] = useState<HapticsIntensity>('medium');
 
-  // Başlangıçta DB'den titreşim şiddetini oku
   useEffect(() => {
-    repo.getHapticsIntensity().then((val) => setIntensity(val));
-  }, []);
+    repo.getHapticsIntensity(db).then((val) => setIntensity(val));
+  }, [db]);
 
   const enabled = intensity !== 'off';
 
@@ -32,16 +33,13 @@ export const useHaptics = () => {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [intensity]);
 
-  /** Hedefe ulaşınca: ~2 saniyelik yoğun titreşim */
   const triggerTargetReached = useCallback(async () => {
     if (intensity === 'off') return;
     const style = intensityToStyle[intensity];
     const gaps =
       intensity === 'light'
         ? [60, 60, 80, 60, 60, 80, 60, 60, 80, 60]
-        : intensity === 'medium'
-        ? [80, 80, 100, 80, 80, 100, 80, 80, 100, 80]
-        : [80, 80, 100, 80, 80, 100, 80, 80, 100, 80]; // heavy
+        : [80, 80, 100, 80, 80, 100, 80, 80, 100, 80];
 
     for (const gap of gaps) {
       await Haptics.impactAsync(style);
@@ -50,27 +48,23 @@ export const useHaptics = () => {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [intensity]);
 
-  // DB'den titreşim şiddetini yeniden yükle
   const refresh = useCallback(async () => {
-    const val = await repo.getHapticsIntensity();
+    const val = await repo.getHapticsIntensity(db);
     setIntensity(val);
-  }, []);
+  }, [db]);
 
-  /** Toggle: off → medium, diğeri → off */
   const toggle = useCallback(() => {
     setIntensity((prev) => {
       const next: HapticsIntensity = prev === 'off' ? 'medium' : 'off';
-      repo.setHapticsIntensity(next);
+      repo.setHapticsIntensity(db, next);
       return next;
     });
-  }, []);
+  }, [db]);
 
-  /** Dışarıdan (Settings) şiddeti set et ve DB'ye kaydet */
   const setIntensityWithPersist = useCallback((val: HapticsIntensity) => {
     setIntensity(val);
-    repo.setHapticsIntensity(val);
-  }, []);
+    repo.setHapticsIntensity(db, val);
+  }, [db]);
 
   return { enabled, intensity, trigger, triggerSuccess, triggerTargetReached, toggle, setIntensityWithPersist, refresh };
 };
-
