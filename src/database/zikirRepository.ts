@@ -197,3 +197,29 @@ export const setFullScreenTouchEnabled = async (
   db: SQLiteDatabase,
   enabled: boolean
 ): Promise<void> => setSetting(db, 'fullscreen_touch', enabled ? '1' : '0');
+
+export interface CounterScreenSettings {
+  themeId: string;
+  nightMode: boolean;
+  fullScreenTouch: boolean;
+  fridayBannerDismissedDate: string | null;
+}
+
+/** CounterScreen için gereken tüm ayarları tek SQLite sorgusunda çeker */
+export const getCounterScreenSettings = async (
+  db: SQLiteDatabase
+): Promise<CounterScreenSettings> => {
+  const rows = await db.getAllAsync<{ key: string; value: string }>(
+    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'friday_banner_dismissed_date')`
+  );
+  const map: Record<string, string> = {};
+  for (const r of rows) {
+    map[r.key] = r.value;
+  }
+  return {
+    themeId: map['theme_id'] ?? 'emerald',
+    nightMode: map['night_mode'] === '1',
+    fullScreenTouch: map['fullscreen_touch'] === '1',
+    fridayBannerDismissedDate: map['friday_banner_dismissed_date'] ?? null,
+  };
+};

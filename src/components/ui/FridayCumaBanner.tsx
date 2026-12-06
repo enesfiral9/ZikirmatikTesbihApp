@@ -18,7 +18,7 @@ interface Props {
   onDismiss: () => void;
 }
 
-const FridayCumaBanner: React.FC<Props> = ({
+const FridayCumaBanner: React.FC<Props> = React.memo(({
   language,
   onStartSalawat,
   onDismiss,
@@ -29,7 +29,7 @@ const FridayCumaBanner: React.FC<Props> = ({
 
   useEffect(() => {
     // Giriş animasyonu
-    Animated.parallel([
+    const enterAnim = Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: 0,
         friction: 8,
@@ -41,10 +41,11 @@ const FridayCumaBanner: React.FC<Props> = ({
         duration: 350,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    enterAnim.start();
 
     // Parlama efekti
-    Animated.loop(
+    const glowLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(glowAnim, {
           toValue: 1.03,
@@ -57,8 +58,14 @@ const FridayCumaBanner: React.FC<Props> = ({
           useNativeDriver: true,
         }),
       ])
-    ).start();
-  }, []);
+    );
+    glowLoop.start();
+
+    return () => {
+      enterAnim.stop();
+      glowLoop.stop();
+    };
+  }, [slideAnim, opacityAnim, glowAnim]);
 
   const isTr = language === 'tr';
 
@@ -122,7 +129,7 @@ const FridayCumaBanner: React.FC<Props> = ({
       </LinearGradient>
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

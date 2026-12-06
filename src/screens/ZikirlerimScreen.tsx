@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { RootStackParamList } from '../types';
+import { RootStackParamList, Zikir } from '../types';
 import { useZikirDB } from '../hooks/useZikirDB';
 import ZikirListItem from '../components/ZikirList/ZikirListItem';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -29,7 +29,7 @@ type Props = {
 const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useLanguage();
   const db = useSQLiteContext();
-  const { zikirler, activeZikirId, loading, deleteZikir, refresh } = useZikirDB();
+  const { zikirler, activeZikirId, loading, deleteZikir, refresh } = useZikirDB({ autoLoad: false });
   const insets = useSafeAreaInsets();
 
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
@@ -46,7 +46,26 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
           setIsNightMode(nightMode);
         }
       );
-    }, [refresh])
+    }, [db, refresh])
+  );
+
+  const handleSelectZikir = useCallback(
+    (selected: Zikir) => navigation.navigate('Counter', { activeZikir: selected }),
+    [navigation]
+  );
+
+  const keyExtractor = useCallback((item: Zikir) => String(item.id), []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: Zikir }) => (
+      <ZikirListItem
+        item={item}
+        isActive={item.id === activeZikirId}
+        onSelect={handleSelectZikir}
+        onDelete={deleteZikir}
+      />
+    ),
+    [activeZikirId, handleSelectZikir, deleteZikir]
   );
 
   const accentColor = isNightMode
@@ -117,18 +136,11 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
       ) : (
         <FlatList
           data={zikirler}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <ZikirListItem
-              item={item}
-              isActive={item.id === activeZikirId}
-              onSelect={(selected) =>
-                navigation.navigate('Counter', { activeZikir: selected })
-              }
-              onDelete={deleteZikir}
-              // tema renkleri ZikirListItem'e geçilebilirse ileride eklenebilir
-            />
-          )}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          removeClippedSubviews
+          initialNumToRender={12}
+          windowSize={7}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: insets.bottom + 20 },

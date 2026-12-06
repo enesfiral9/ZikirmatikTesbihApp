@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import * as repo from '../database/zikirRepository';
@@ -66,5 +66,8 @@ export const useHaptics = () => {
     repo.setHapticsIntensity(db, val);
   }, [db]);
 
-  return { enabled, intensity, trigger, triggerSuccess, triggerTargetReached, toggle, setIntensityWithPersist, refresh };
+  return useMemo(
+    () => ({ enabled, intensity, trigger, triggerSuccess, triggerTargetReached, toggle, setIntensityWithPersist, refresh }),
+    [enabled, intensity, trigger, triggerSuccess, triggerTargetReached, toggle, setIntensityWithPersist, refresh]
+  );
 };

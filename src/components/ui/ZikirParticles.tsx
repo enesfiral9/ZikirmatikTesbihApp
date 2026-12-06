@@ -23,9 +23,10 @@ interface Props {
   accentColor: string;
 }
 
+const MAX_PARTICLES = 10;
 let _particleId = 0;
 
-const ZikirParticles: React.FC<Props> = ({
+const ZikirParticles: React.FC<Props> = React.memo(({
   triggerCount,
   turkishName,
   arabicName,
@@ -34,10 +35,17 @@ const ZikirParticles: React.FC<Props> = ({
   const particlesRef = useRef<Particle[]>([]);
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const isFirstRender = useRef(true);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      particlesRef.current = [];
+    };
+  }, []);
 
   const spawnParticle = useCallback(() => {
-    const id = ++_particleId;
-
     // Ekranın alt yarısına yakın, rastgele X
     const x = SCREEN_W * 0.15 + Math.random() * SCREEN_W * 0.7;
     const startY = SCREEN_H * 0.55 + Math.random() * SCREEN_H * 0.1;
@@ -57,32 +65,47 @@ const ZikirParticles: React.FC<Props> = ({
       texts.push({ text: turkishName, isArabic: false, fontSize: 18 + Math.random() * 10 });
     }
 
+    const newParticles: Array<{ particle: Particle; driftX: number; riseAmount: number; duration: number; delay: number }> = [];
+
     texts.forEach((t, i) => {
       const pid = ++_particleId;
       const driftX = (Math.random() - 0.5) * 60;
       const riseAmount = 220 + Math.random() * 150;
-      const duration = 1600 + Math.random() * 800;
+      const duration = 1400 + Math.random() * 600;
       const delay = i * 80;
 
       const animY = new Animated.Value(0);
       const animOpacity = new Animated.Value(0);
       const animX = new Animated.Value(0);
 
-      const particle: Particle = {
-        id: pid,
-        text: t.text,
-        x: x + (i === 1 ? 20 : 0),
-        startY: startY + (i === 1 ? 24 : 0),
-        fontSize: t.fontSize,
-        isArabic: t.isArabic,
-        animY,
-        animOpacity,
-        animX,
-      };
+      newParticles.push({
+        particle: {
+          id: pid,
+          text: t.text,
+          x: x + (i === 1 ? 20 : 0),
+          startY: startY + (i === 1 ? 24 : 0),
+          fontSize: t.fontSize,
+          isArabic: t.isArabic,
+          animY,
+          animOpacity,
+          animX,
+        },
+        driftX,
+        riseAmount,
+        duration,
+        delay,
+      });
+    });
 
-      particlesRef.current = [...particlesRef.current, particle];
-      forceUpdate();
+    // Maksimum eşzamanlı parçacık sınırını koru (hızlı tıklamada kasmayı önler)
+    const combined = [...particlesRef.current, ...newParticles.map((n) => n.particle)];
+    particlesRef.current = combined.length > MAX_PARTICLES
+      ? combined.slice(combined.length - MAX_PARTICLES)
+      : combined;
+    forceUpdate();
 
+    newParticles.forEach(({ particle, driftX, riseAmount, duration, delay }) => {
+      const { id: pid, animY, animOpacity, animX } = particle;
       Animated.sequence([
         Animated.delay(delay),
         Animated.parallel([
@@ -102,19 +125,23 @@ const ZikirParticles: React.FC<Props> = ({
           Animated.sequence([
             Animated.timing(animOpacity, {
               toValue: 0.75,
-              duration: 200,
+              duration: 180,
               useNativeDriver: true,
             }),
             Animated.timing(animOpacity, {
               toValue: 0,
-              duration: duration - 200,
+              duration: duration - 180,
               useNativeDriver: true,
             }),
           ]),
         ]),
       ]).start(() => {
+        if (!isMountedRef.current) return;
+        const beforeLen = particlesRef.current.length;
         particlesRef.current = particlesRef.current.filter((p) => p.id !== pid);
-        forceUpdate();
+        if (particlesRef.current.length !== beforeLen) {
+          forceUpdate();
+        }
       });
     });
   }, [turkishName, arabicName]);
@@ -140,7 +167,6 @@ const ZikirParticles: React.FC<Props> = ({
               fontSize: p.fontSize,
               color: accentColor,
               opacity: p.animOpacity,
-              fontFamily: p.isArabic ? undefined : undefined,
               letterSpacing: p.isArabic ? 0 : 1,
               transform: [
                 { translateY: p.animY },
@@ -155,7 +181,7 @@ const ZikirParticles: React.FC<Props> = ({
       ))}
     </>
   );
-};
+});
 
 const styles = StyleSheet.create({
   particle: {
@@ -163,9 +189,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
     pointerEvents: 'none',
-    textShadowColor: 'rgba(255,255,255,0.3)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 8,
   },
 });
 

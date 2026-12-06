@@ -24,7 +24,7 @@ interface Props {
   onFinish: () => void;
 }
 
-const TargetReachedModal: React.FC<Props> = ({
+const TargetReachedModal: React.FC<Props> = React.memo(({
   visible,
   target,
   theme,
@@ -41,67 +41,78 @@ const TargetReachedModal: React.FC<Props> = ({
   const floatAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (visible) {
-      // Sıfırla
-      scaleAnim.setValue(0.6);
-      opacityAnim.setValue(0);
-      glowAnim.setValue(1);
-      starAnim.setValue(0);
-      floatAnim.setValue(0);
+    if (!visible) return;
 
-      // Giriş animasyonu
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 6,
-          tension: 100,
+    // Sıfırla
+    scaleAnim.setValue(0.6);
+    opacityAnim.setValue(0);
+    glowAnim.setValue(1);
+    starAnim.setValue(0);
+    floatAnim.setValue(0);
+
+    // Giriş animasyonu
+    const enterAnim = Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 100,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+      Animated.timing(starAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+    ]);
+    enterAnim.start();
+
+    // Sürekli parlama efekti
+    const glowLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnim, {
+          toValue: 1.12,
+          duration: 900,
           useNativeDriver: true,
         }),
-        Animated.timing(opacityAnim, {
+        Animated.timing(glowAnim, {
           toValue: 1,
-          duration: 250,
+          duration: 900,
           useNativeDriver: true,
         }),
-        Animated.timing(starAnim, {
-          toValue: 1,
-          duration: 800,
+      ])
+    );
+    glowLoop.start();
+
+    // Yüzen hareket
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, {
+          toValue: -8,
+          duration: 1600,
           useNativeDriver: true,
         }),
-      ]).start();
+        Animated.timing(floatAnim, {
+          toValue: 8,
+          duration: 1600,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    floatLoop.start();
 
-      // Sürekli parlama efekti
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(glowAnim, {
-            toValue: 1.12,
-            duration: 900,
-            useNativeDriver: true,
-          }),
-          Animated.timing(glowAnim, {
-            toValue: 1,
-            duration: 900,
-            useNativeDriver: true,
-          }),
-        ])
-      ).start();
+    return () => {
+      enterAnim.stop();
+      glowLoop.stop();
+      floatLoop.stop();
+    };
+  }, [visible, scaleAnim, opacityAnim, glowAnim, starAnim, floatAnim]);
 
-      // Yüzen hareket
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(floatAnim, {
-            toValue: -8,
-            duration: 1600,
-            useNativeDriver: true,
-          }),
-          Animated.timing(floatAnim, {
-            toValue: 8,
-            duration: 1600,
-            useNativeDriver: true,
-          }),
-        ])
-      ).start();
-    }
-  }, [visible]);
+  if (!visible) return null;
 
   const accentColor = isNightMode ? theme.nightLcdText : theme.outerBorder;
   const glowColor = isNightMode ? theme.nightGlowShadow : theme.glowShadow;
@@ -258,7 +269,7 @@ const TargetReachedModal: React.FC<Props> = ({
       </Animated.View>
     </Modal>
   );
-};
+});
 
 const CARD_W = Math.min(width * 0.85, 340);
 

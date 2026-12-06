@@ -5,7 +5,7 @@ interface Props {
   onPress: () => void;
 }
 
-const ResetButton: React.FC<Props> = ({ onPress }) => {
+const ResetButton: React.FC<Props> = React.memo(({ onPress }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -43,7 +43,7 @@ const ResetButton: React.FC<Props> = ({ onPress }) => {
       </TouchableOpacity>
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   wrap: {

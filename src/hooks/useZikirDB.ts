@@ -1,16 +1,25 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Zikir, ZikirFormData } from '../types';
 import * as repo from '../database/zikirRepository';
 
-export const useZikirDB = () => {
+interface UseZikirDBOptions {
+  autoLoad?: boolean;
+}
+
+export const useZikirDB = (options?: UseZikirDBOptions) => {
+  const autoLoad = options?.autoLoad ?? true;
   const db = useSQLiteContext();
   const [zikirler, setZikirler] = useState<Zikir[]>([]);
   const [activeZikirId, setActiveZikirIdState] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(autoLoad);
+  const hasLoadedOnce = useRef(false);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    // İlk yüklemeden sonraki yenilemelerde listeyi gizleyip spinner göstermemek için
+    if (!hasLoadedOnce.current) {
+      setLoading(true);
+    }
     try {
       const [data, activeId] = await Promise.all([
         repo.getAll(db),
@@ -18,6 +27,7 @@ export const useZikirDB = () => {
       ]);
       setZikirler(data);
       setActiveZikirIdState(activeId);
+      hasLoadedOnce.current = true;
     } catch (e) {
       console.error('useZikirDB refresh error:', e);
     } finally {
@@ -26,8 +36,10 @@ export const useZikirDB = () => {
   }, [db]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (autoLoad) {
+      refresh();
+    }
+  }, [autoLoad, refresh]);
 
   const save = useCallback(
     async (formData: ZikirFormData, count: number): Promise<Zikir> => {

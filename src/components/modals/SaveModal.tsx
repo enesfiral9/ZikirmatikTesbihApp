@@ -36,7 +36,7 @@ const PRESET_ZIKIRLER = [
 
 const PRESET_TARGETS = [0, 33, 99, 100, 500, 1000];
 
-const SaveModal: React.FC<Props> = ({
+const SaveModal: React.FC<Props> = React.memo(({
   visible,
   currentCount,
   activeZikir,
@@ -241,7 +241,7 @@ const SaveModal: React.FC<Props> = ({
       </KeyboardAvoidingView>
     </Modal>
   );
-};
+});
 
 
 const styles = StyleSheet.create({

@@ -17,7 +17,7 @@ interface Props {
   onDelete: (id: number) => void;
 }
 
-const ZikirListItem: React.FC<Props> = ({
+const ZikirListItem: React.FC<Props> = React.memo(({
   item,
   isActive = false,
   onSelect,
@@ -81,7 +81,7 @@ const ZikirListItem: React.FC<Props> = ({
       </View>
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   row: {

@@ -11,7 +11,7 @@ interface Props {
   onHide: () => void;
 }
 
-const Toast: React.FC<Props> = ({
+const Toast: React.FC<Props> = React.memo(({
   visible,
   message,
   subMessage,
@@ -126,7 +126,7 @@ const Toast: React.FC<Props> = ({
       />
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

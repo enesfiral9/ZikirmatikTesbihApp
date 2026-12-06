@@ -18,7 +18,7 @@ interface Props {
   onClose: () => void;
 }
 
-const ThemeModal: React.FC<Props> = ({
+const ThemeModal: React.FC<Props> = React.memo(({
   visible,
   currentTheme,
   onSelectTheme,
@@ -80,7 +80,7 @@ const ThemeModal: React.FC<Props> = ({
       </View>
     </Modal>
   );
-};
+});
 
 const styles = StyleSheet.create({
   overlay: {

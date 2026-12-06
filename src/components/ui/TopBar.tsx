@@ -23,7 +23,7 @@ const ICONS: {
   { name: 'sunny-outline',           key: 'nightMode' },
 ];
 
-const TopBar: React.FC<Props> = ({
+const TopBar: React.FC<Props> = React.memo(({
   onOpenMenu,
   hapticsEnabled,
   onToggleHaptics,
@@ -70,7 +70,7 @@ const TopBar: React.FC<Props> = ({
       })}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

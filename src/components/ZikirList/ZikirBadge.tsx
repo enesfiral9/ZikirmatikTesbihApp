@@ -5,7 +5,7 @@ interface Props {
   count: number;
 }
 
-const ZikirBadge: React.FC<Props> = ({ count }) => {
+const ZikirBadge: React.FC<Props> = React.memo(({ count }) => {
   return (
     <View style={styles.badge}>
       <Text style={styles.text} numberOfLines={1} adjustsFontSizeToFit>
@@ -13,7 +13,7 @@ const ZikirBadge: React.FC<Props> = ({ count }) => {
       </Text>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   badge: {

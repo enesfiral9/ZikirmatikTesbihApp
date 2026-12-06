@@ -11,7 +11,7 @@ interface Props {
   nightDimText?: string;
 }
 
-const CounterDisplay: React.FC<Props> = ({
+const CounterDisplay: React.FC<Props> = React.memo(({
   count,
   target,
   isNightMode = false,
@@ -81,7 +81,7 @@ const CounterDisplay: React.FC<Props> = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   wrapper: {

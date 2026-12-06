@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -76,7 +76,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const haptics = useHaptics();
   // Her render'da güncellenen ref — dependency array kirliliği olmadan çağrılabilir
   hapticsRefreshRef.current = haptics.refresh;
-  const { save, updateZikir, setActiveZikirId, getLastActiveZikir } = useZikirDB();
+  const { save, updateZikir, setActiveZikirId, getLastActiveZikir } = useZikirDB({ autoLoad: false });
 
   const handleTargetReached = useCallback(async () => {
     await haptics.triggerTargetReached();
@@ -128,24 +128,21 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
       let isMounted = true;
 
       Promise.all([
-        repo.getThemeId(db),
-        repo.getNightMode(db),
-        repo.getFullScreenTouchEnabled(db),
-        repo.getSetting(db, 'friday_banner_dismissed_date'),
+        repo.getCounterScreenSettings(db),
         route.params?.activeZikir
           ? Promise.resolve(route.params.activeZikir as Zikir)
           : getLastActiveZikir(),
-      ]).then(([themeId, nightMode, fst, dismissedDate, lastZikir]) => {
+      ]).then(([settings, lastZikir]) => {
         if (!isMounted) return;
 
-        const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
+        const found = THEMES.find((th) => th.id === settings.themeId) ?? THEMES[0];
         setCurrentTheme(found);
-        setIsNightMode(nightMode);
-        setFullScreenTouchEnabled(fst);
+        setIsNightMode(settings.nightMode);
+        setFullScreenTouchEnabled(settings.fullScreenTouch);
         hapticsRefreshRef.current();
 
         const todayStr = getTodayDateStr();
-        if (dismissedDate === todayStr) {
+        if (settings.fridayBannerDismissedDate === todayStr) {
           setFridayBannerDismissed(true);
         }
 
@@ -211,11 +208,41 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     haptics.trigger(); // titreşim arka planda, sayımı bekletmeden
   }, [haptics, increment]);
 
-  const handleDecrement = useCallback(async () => {
-    if (count === 0) return;
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const handleDecrement = useCallback(() => {
+    if (countRef.current === 0) return;
+    if (haptics.enabled) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
     decrement();
-  }, [count, decrement]);
+  }, [haptics.enabled, decrement]);
+
+  const handleOpenSettings = useCallback(() => navigation.navigate('Settings'), [navigation]);
+  const handleOpenZikirlerim = useCallback(() => navigation.navigate('Zikirlerim'), [navigation]);
+  const handleOpenThemeModal = useCallback(() => setThemeModalVisible(true), []);
+  const handleCloseThemeModal = useCallback(() => setThemeModalVisible(false), []);
+  const handleOpenSaveModal = useCallback(() => setSaveModalVisible(true), []);
+  const handleCloseSaveModal = useCallback(() => setSaveModalVisible(false), []);
+  const handleCloseTargetReached = useCallback(() => {
+    setTargetReachedVisible(false);
+    unlock();
+  }, [unlock]);
+  const handleHideToast = useCallback(() => {
+    setToast((prev) => ({ ...prev, visible: false }));
+  }, []);
+  const handleStartFridaySalawat = useCallback(() => {
+    handleDismissFridayBanner();
+    setTarget(100);
+    setActiveZikir(null);
+    setActiveZikirId(null);
+    reset();
+    // SaveModal'ı Cuma Salavatı ile hazır aç
+    setTimeout(() => setSaveModalVisible(true), 300);
+  }, [handleDismissFridayBanner, setActiveZikirId, reset]);
+
+  const bgGradientColors = useMemo(
+    () => (isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient),
+    [isNightMode, currentTheme]
+  );
 
   // Aktif zikir yokken 2. tıklamada kaydetme modalını otomatik aç (bir kez)
   useEffect(() => {
@@ -311,7 +338,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     return (
       <View style={styles.root}>
         <LinearGradient
-          colors={isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient}
+          colors={bgGradientColors}
           style={StyleSheet.absoluteFill}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
@@ -324,7 +351,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     <View style={styles.root}>
       {/* Dinamik Arka Plan Gradiyenti */}
       <LinearGradient
-        colors={isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient}
+        colors={bgGradientColors}
         style={StyleSheet.absoluteFill}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -354,10 +381,10 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         {/* ── Üst bar: 4 daire buton ── */}
         <View style={styles.topSection}>
           <TopBar
-            onOpenMenu={() => navigation.navigate('Settings')}
+            onOpenMenu={handleOpenSettings}
             hapticsEnabled={haptics.enabled}
             onToggleHaptics={haptics.toggle}
-            onOpenThemeModal={() => setThemeModalVisible(true)}
+            onOpenThemeModal={handleOpenThemeModal}
             isNightMode={isNightMode}
             onToggleNightMode={handleToggleNightMode}
             topBtnBg={isNightMode ? currentTheme.nightTopBtnBg : currentTheme.topBtnBg}
@@ -394,7 +421,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                           : currentTheme.activeTagBorder,
                       },
                     ]}
-                    onPress={() => setSaveModalVisible(true)}
+                    onPress={handleOpenSaveModal}
                     activeOpacity={0.7}
                   >
                     <Text
@@ -511,15 +538,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           <FridayCumaBanner
             language={language as 'tr' | 'en'}
             onDismiss={handleDismissFridayBanner}
-            onStartSalawat={() => {
-              handleDismissFridayBanner();
-              setTarget(100);
-              setActiveZikir(null);
-              setActiveZikirId(null);
-              reset();
-              // SaveModal'ı Cuma Salavatı ile hazır aç
-              setTimeout(() => setSaveModalVisible(true), 300);
-            }}
+            onStartSalawat={handleStartFridaySalawat}
           />
         )}
 
@@ -533,7 +552,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           />
           <ActionButton
             label={t.myZikirBtn}
-            onPress={() => navigation.navigate('Zikirlerim')}
+            onPress={handleOpenZikirlerim}
             theme={currentTheme}
             isNightMode={isNightMode}
           />
@@ -546,23 +565,23 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         target={target}
         theme={currentTheme}
         isNightMode={isNightMode}
-        onClose={() => { setTargetReachedVisible(false); unlock(); }}
+        onClose={handleCloseTargetReached}
         onFinish={handleFinishZikir}
       />
 
       <SaveModal
         visible={saveModalVisible}
-        currentCount={count}
+        currentCount={saveModalVisible ? count : 0}
         activeZikir={activeZikir}
         onSave={handleModalSave}
-        onCancel={() => setSaveModalVisible(false)}
+        onCancel={handleCloseSaveModal}
       />
 
       <ThemeModal
         visible={themeModalVisible}
         currentTheme={currentTheme}
         onSelectTheme={handleSelectTheme}
-        onClose={() => setThemeModalVisible(false)}
+        onClose={handleCloseThemeModal}
       />
 
       <Toast
@@ -571,7 +590,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         subMessage={toast.subMessage}
         accentColor={isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder}
         glowColor={isNightMode ? currentTheme.nightGlowShadow : currentTheme.glowShadow}
-        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+        onHide={handleHideToast}
       />
     </View>
   );

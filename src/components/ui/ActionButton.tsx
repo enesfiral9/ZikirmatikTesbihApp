@@ -16,7 +16,7 @@ interface Props {
   style?: ViewStyle;
 }
 
-const ActionButton: React.FC<Props> = ({ label, onPress, theme, isNightMode, style }) => {
+const ActionButton: React.FC<Props> = React.memo(({ label, onPress, theme, isNightMode, style }) => {
   const btnBg = theme
     ? (isNightMode ? theme.nightTopBtnBg : theme.topBtnBg)
     : colors.primaryDark;
@@ -51,7 +51,7 @@ const ActionButton: React.FC<Props> = ({ label, onPress, theme, isNightMode, sty
       <Text style={[styles.text, { color: textColor }]}>{label}</Text>
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   button: {

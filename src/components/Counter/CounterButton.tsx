@@ -6,7 +6,7 @@ interface Props {
   disabled?: boolean;
 }
 
-const CounterButton: React.FC<Props> = ({ onPress, disabled = false }) => {
+const CounterButton: React.FC<Props> = React.memo(({ onPress, disabled = false }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -54,7 +54,7 @@ const CounterButton: React.FC<Props> = ({ onPress, disabled = false }) => {
       </TouchableOpacity>
     </Animated.View>
   );
-};
+});
 
 const SIZE = 150;
 
