@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RouteProp } from '@react-navigation/native';
 
@@ -259,7 +259,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 12 }}>
                 <View style={[sStyles.rowIconWrap, { backgroundColor: accentColor + '1A' }]}>
-                  <Ionicons name="phone-portrait-outline" size={20} color={accentColor} />
+                  <MaterialCommunityIcons name="vibrate" size={20} color={accentColor} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={sStyles.rowLabel}>{t.hapticFeedback}</Text>

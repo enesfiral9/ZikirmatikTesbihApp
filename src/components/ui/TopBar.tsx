@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 
 interface Props {
@@ -17,10 +17,10 @@ const ICONS: {
   name: keyof typeof Ionicons.glyphMap;
   key: string;
 }[] = [
-  { name: 'menu-outline',            key: 'menu'      },
-  { name: 'phone-portrait-outline',  key: 'haptics'   },
-  { name: 'color-palette-outline',   key: 'theme'     },
-  { name: 'sunny-outline',           key: 'nightMode' },
+  { name: 'menu-outline',          key: 'menu'      },
+  { name: 'phone-portrait-outline', key: 'haptics'  },
+  { name: 'color-palette-outline', key: 'theme'     },
+  { name: 'sunny-outline',         key: 'nightMode' },
 ];
 
 const TopBar: React.FC<Props> = React.memo(({
@@ -42,12 +42,11 @@ const TopBar: React.FC<Props> = React.memo(({
   return (
     <View style={styles.container}>
       {ICONS.map((btn) => {
-        let iconName = btn.name;
-        if (btn.key === 'haptics' && !hapticsEnabled) {
-          iconName = 'phone-portrait';
-        } else if (btn.key === 'nightMode') {
-          iconName = isNightMode ? 'moon' : 'sunny-outline';
-        }
+        const isHaptics = btn.key === 'haptics';
+        const isNightBtn = btn.key === 'nightMode';
+        const iconName: keyof typeof Ionicons.glyphMap = isNightBtn
+          ? (isNightMode ? 'moon' : 'sunny-outline')
+          : btn.name;
 
         return (
           <TouchableOpacity
@@ -55,16 +54,24 @@ const TopBar: React.FC<Props> = React.memo(({
             style={[
               styles.iconBtn,
               topBtnBg ? { backgroundColor: topBtnBg } : null,
-              btn.key === 'nightMode' && isNightMode && styles.nightModeBtnActive,
+              isNightBtn && isNightMode && styles.nightModeBtnActive,
             ]}
             onPress={handlers[btn.key]}
             activeOpacity={0.75}
           >
-            <Ionicons
-              name={iconName}
-              size={26}
-              color={btn.key === 'nightMode' && isNightMode ? '#FFD54F' : colors.textOnDark}
-            />
+            {isHaptics ? (
+              <MaterialCommunityIcons
+                name={hapticsEnabled ? 'vibrate' : 'vibrate-off'}
+                size={27}
+                color={hapticsEnabled ? colors.textOnDark : 'rgba(255, 255, 255, 0.45)'}
+              />
+            ) : (
+              <Ionicons
+                name={iconName}
+                size={26}
+                color={isNightBtn && isNightMode ? '#FFD54F' : colors.textOnDark}
+              />
+            )}
           </TouchableOpacity>
         );
       })}
