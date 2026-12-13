@@ -60,7 +60,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
   const [fridayBannerDismissed, setFridayBannerDismissed] = useState(false);
   const showFridayBanner = isTodayFriday() && !fridayBannerDismissed;
-  const autoSavePromptShown = useRef(false);
   const justFinished = useRef(false);
   const finishBtnAnim = useRef(new Animated.Value(0)).current;
   const hapticsRefreshRef = useRef<() => void>(() => {});
@@ -244,14 +243,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     [isNightMode, currentTheme]
   );
 
-  // Aktif zikir yokken 2. tıklamada kaydetme modalını otomatik aç (bir kez)
-  useEffect(() => {
-    if (!activeZikir && count === 2 && !autoSavePromptShown.current) {
-      autoSavePromptShown.current = true;
-      setSaveModalVisible(true);
-    }
-  }, [count, activeZikir]);
-
   // Hedef aşıldığında "Zikri Bitir" butonu belirsin
   const isOverTarget = target > 0 && count >= target;
   useEffect(() => {
@@ -282,7 +273,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           setTarget(0);
           setActiveZikir(null);
           setActiveZikirId(null);
-          autoSavePromptShown.current = false;
         },
       },
     ]);
@@ -329,7 +319,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     reset();
     setActiveZikir(null);
     setActiveZikirId(null);
-    autoSavePromptShown.current = false;
     // Kısa süre sonra bayrağı kaldır (ekran tekrar focuslandığında DB'den yüklensin)
     setTimeout(() => { justFinished.current = false; }, 500);
   }, [activeZikir, count, updateZikir, reset, unlock, setActiveZikirId]);
