@@ -148,18 +148,24 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         if (route.params?.activeZikir) {
           // Zikirlerim ekranından seçilerek gelindi — yeni zikiri yükle
           const z = route.params.activeZikir as Zikir;
+          if (settings.zikirResetId === String(z.id)) {
+            repo.setSetting(db, 'zikir_reset_id', '');
+          }
           setActiveZikir(z);
           setActiveZikirId(z.id);
           setCount(z.count);
           const trg = z.target || 33;
           setTarget(trg);
-          if (trg > 0 && z.count >= trg) markTargetReached(z.count);
+          markTargetReached(z.count, trg);
           // Parametreyi sıfırla ki tekrarlayan renderlarda takılmasın
           navigation.setParams({ activeZikir: undefined });
         } else if (activeZikirRef.current) {
-          // Ekranda zaten aktif bir zikir var (menüden geri dönüş gibi).
-          // Sayım state'i React'ta doğru değerde — DB'den eski değeri yükleme,
-          // sadece görsel ayarları güncelledik, başka bir şey yapmaya gerek yok.
+          // Zikirlerim ekranında aktif zikir sıfırlandıysa sayacı da sıfırla
+          if (settings.zikirResetId === String(activeZikirRef.current.id)) {
+            repo.setSetting(db, 'zikir_reset_id', '');
+            reset();
+            setActiveZikir((prev) => (prev ? { ...prev, count: 0 } : null));
+          }
           setAppReady(true);
           return;
         } else if (lastZikir && !justFinished.current) {
@@ -169,7 +175,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           setCount(lastZikir.count);
           const trg = lastZikir.target || 33;
           setTarget(trg);
-          if (trg > 0 && lastZikir.count >= trg) markTargetReached(lastZikir.count);
+          markTargetReached(lastZikir.count, trg);
         }
 
         setAppReady(true);

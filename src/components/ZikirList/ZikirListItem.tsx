@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Zikir } from '../../types';
@@ -14,30 +13,15 @@ interface Props {
   item: Zikir;
   isActive?: boolean;
   onSelect?: (item: Zikir) => void;
-  onDelete: (id: number) => void;
+  onOpenMenu: (item: Zikir) => void;
 }
 
 const ZikirListItem: React.FC<Props> = React.memo(({
   item,
   isActive = false,
   onSelect,
-  onDelete,
+  onOpenMenu,
 }) => {
-  const handleMenu = () => {
-    Alert.alert(item.name, item.arabicName ? item.arabicName : undefined, [
-      {
-        text: 'Devam Et',
-        onPress: () => onSelect?.(item),
-      },
-      {
-        text: 'Sil',
-        style: 'destructive',
-        onPress: () => onDelete(item.id),
-      },
-      { text: 'İptal', style: 'cancel' },
-    ]);
-  };
-
   return (
     <TouchableOpacity
       style={[styles.row, isActive && styles.activeRow]}
@@ -71,7 +55,7 @@ const ZikirListItem: React.FC<Props> = React.memo(({
       {/* Sağ — rozet + menü */}
       <View style={styles.right}>
         <ZikirBadge count={item.count} />
-        <TouchableOpacity onPress={handleMenu} style={styles.menuBtn}>
+        <TouchableOpacity onPress={() => onOpenMenu(item)} style={styles.menuBtn}>
           <Ionicons
             name={isActive ? 'play-circle' : 'menu'}
             size={24}

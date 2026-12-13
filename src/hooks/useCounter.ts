@@ -58,10 +58,15 @@ export const useCounter = ({ target, onTargetReached }: UseCounterOptions) => {
     });
   }, [target]);
 
-  /** Dışarıdan yüklenen bir sayı zaten hedefe ulaşmışsa tekrar tetiklememek için işaretle */
-  const markTargetReached = useCallback((loadedCount: number) => {
-    if (target > 0 && loadedCount >= target) {
+  /** Dışarıdan yüklenen bir sayının hedef/kilit durumunu senkronize et */
+  const markTargetReached = useCallback((loadedCount: number, nextTarget?: number) => {
+    const effectiveTarget = nextTarget ?? target;
+    if (effectiveTarget > 0 && loadedCount >= effectiveTarget) {
       targetReachedFired.current = true;
+    } else {
+      targetReachedFired.current = false;
+      isLockedRef.current = false;
+      setIsLocked(false);
     }
   }, [target]);
 

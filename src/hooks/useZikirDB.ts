@@ -66,6 +66,20 @@ export const useZikirDB = (options?: UseZikirDBOptions) => {
     [db, refresh]
   );
 
+  const resetZikir = useCallback(
+    async (id: number) => {
+      await repo.resetCount(db, id);
+      const activeId = await repo.getActiveZikirId(db);
+      if (activeId === id) {
+        await repo.setSetting(db, 'zikir_reset_id', String(id));
+      }
+      setZikirler((prev) =>
+        prev.map((z) => (z.id === id ? { ...z, count: 0 } : z))
+      );
+    },
+    [db]
+  );
+
   const deleteZikir = useCallback(
     async (id: number) => {
       await repo.remove(db, id);
@@ -92,6 +106,7 @@ export const useZikirDB = (options?: UseZikirDBOptions) => {
     loading,
     save,
     updateZikir,
+    resetZikir,
     deleteZikir,
     setActiveZikirId,
     getLastActiveZikir,

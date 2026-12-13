@@ -64,6 +64,10 @@ export const update = async (
   }
 };
 
+export const resetCount = async (db: SQLiteDatabase, id: number): Promise<void> => {
+  await db.runAsync('UPDATE zikirler SET count = 0 WHERE id = ?', id);
+};
+
 export const remove = async (db: SQLiteDatabase, id: number): Promise<void> => {
   await db.runAsync('DELETE FROM zikirler WHERE id = ?', id);
   const activeId = await getActiveZikirId(db);
@@ -203,6 +207,7 @@ export interface CounterScreenSettings {
   nightMode: boolean;
   fullScreenTouch: boolean;
   fridayBannerDismissedDate: string | null;
+  zikirResetId: string | null;
 }
 
 /** CounterScreen için gereken tüm ayarları tek SQLite sorgusunda çeker */
@@ -210,7 +215,7 @@ export const getCounterScreenSettings = async (
   db: SQLiteDatabase
 ): Promise<CounterScreenSettings> => {
   const rows = await db.getAllAsync<{ key: string; value: string }>(
-    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'friday_banner_dismissed_date')`
+    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'friday_banner_dismissed_date', 'zikir_reset_id')`
   );
   const map: Record<string, string> = {};
   for (const r of rows) {
@@ -221,5 +226,6 @@ export const getCounterScreenSettings = async (
     nightMode: map['night_mode'] === '1',
     fullScreenTouch: map['fullscreen_touch'] === '1',
     fridayBannerDismissedDate: map['friday_banner_dismissed_date'] ?? null,
+    zikirResetId: map['zikir_reset_id'] || null,
   };
 };

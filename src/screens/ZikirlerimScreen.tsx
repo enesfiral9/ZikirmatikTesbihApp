@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StatusBar,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,11 +31,12 @@ type Props = {
 const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useLanguage();
   const db = useSQLiteContext();
-  const { zikirler, activeZikirId, loading, deleteZikir, refresh } = useZikirDB({ autoLoad: false });
+  const { zikirler, activeZikirId, loading, resetZikir, deleteZikir, refresh } = useZikirDB({ autoLoad: false });
   const insets = useSafeAreaInsets();
 
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
   const [isNightMode, setIsNightMode] = useState(false);
+  const [menuItem, setMenuItem] = useState<Zikir | null>(null);
 
   // Tema ve gece modunu yükle
   useFocusEffect(
@@ -54,6 +57,35 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
     [navigation]
   );
 
+  const handleOpenMenu = useCallback((item: Zikir) => {
+    setMenuItem(item);
+  }, []);
+
+  const handleCloseMenu = useCallback(() => {
+    setMenuItem(null);
+  }, []);
+
+  const handleMenuContinue = useCallback(() => {
+    if (!menuItem) return;
+    const selected = menuItem;
+    setMenuItem(null);
+    navigation.navigate('Counter', { activeZikir: selected });
+  }, [menuItem, navigation]);
+
+  const handleMenuReset = useCallback(async () => {
+    if (!menuItem) return;
+    const id = menuItem.id;
+    await resetZikir(id);
+    setMenuItem((prev) => (prev ? { ...prev, count: 0 } : null));
+  }, [menuItem, resetZikir]);
+
+  const handleMenuDelete = useCallback(async () => {
+    if (!menuItem) return;
+    const id = menuItem.id;
+    setMenuItem(null);
+    await deleteZikir(id);
+  }, [menuItem, deleteZikir]);
+
   const keyExtractor = useCallback((item: Zikir) => String(item.id), []);
 
   const renderItem = useCallback(
@@ -62,10 +94,10 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
         item={item}
         isActive={item.id === activeZikirId}
         onSelect={handleSelectZikir}
-        onDelete={deleteZikir}
+        onOpenMenu={handleOpenMenu}
       />
     ),
-    [activeZikirId, handleSelectZikir, deleteZikir]
+    [activeZikirId, handleSelectZikir, handleOpenMenu]
   );
 
   const accentColor = isNightMode
@@ -148,6 +180,88 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* Zikir İşlem Menüsü: Devam Et / Sıfırla / Sil / İptal */}
+      <Modal
+        visible={menuItem !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={handleCloseMenu}
+      >
+        <Pressable style={styles.menuOverlay} onPress={handleCloseMenu}>
+          <Pressable style={styles.menuCard} onPress={(e) => e.stopPropagation()}>
+            {menuItem && (
+              <>
+                <Text style={styles.menuTitle} numberOfLines={1}>
+                  {menuItem.name}
+                </Text>
+                {menuItem.arabicName ? (
+                  <Text style={styles.menuArabic} numberOfLines={1}>
+                    {menuItem.arabicName}
+                  </Text>
+                ) : null}
+                <View style={[styles.menuCountPill, { borderColor: accentColor + '55' }]}>
+                  <Text style={[styles.menuCountText, { color: accentColor }]}>
+                    {t.countInfo}: {menuItem.count}
+                    {menuItem.target > 0 ? ` / ${menuItem.target}` : ''}
+                  </Text>
+                </View>
+
+                {/* Devam Et */}
+                <TouchableOpacity
+                  style={[styles.menuBtn, { backgroundColor: accentColor + '22', borderColor: accentColor + '66' }]}
+                  onPress={handleMenuContinue}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="play-circle-outline" size={20} color={accentColor} />
+                  <Text style={[styles.menuBtnText, { color: '#FFFFFF' }]}>
+                    {t.continueBtn}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Sıfırla */}
+                <TouchableOpacity
+                  style={[
+                    styles.menuBtn,
+                    styles.menuBtnReset,
+                    menuItem.count === 0 && styles.menuBtnDisabled,
+                  ]}
+                  onPress={handleMenuReset}
+                  activeOpacity={0.75}
+                  disabled={menuItem.count === 0}
+                >
+                  <Ionicons name="refresh-outline" size={20} color="#FFB300" />
+                  <Text style={[styles.menuBtnText, { color: '#FFD54F' }]}>
+                    {t.resetConfirmOk}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Sil */}
+                <TouchableOpacity
+                  style={[styles.menuBtn, styles.menuBtnDelete]}
+                  onPress={handleMenuDelete}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="trash-outline" size={20} color="#FF5252" />
+                  <Text style={[styles.menuBtnText, { color: '#FF8A80' }]}>
+                    {t.deleteBtn}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* İptal */}
+                <TouchableOpacity
+                  style={styles.menuCancelBtn}
+                  onPress={handleCloseMenu}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.menuCancelText}>{t.resetConfirmCancel}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 };
@@ -211,6 +325,91 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 22,
+  },
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  menuCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#181A1B',
+    borderRadius: 22,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.45,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 16,
+  },
+  menuTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  menuArabic: {
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.65)',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  menuCountPill: {
+    marginTop: 10,
+    marginBottom: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  menuCountText: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  menuBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  menuBtnReset: {
+    backgroundColor: 'rgba(255, 179, 0, 0.12)',
+    borderColor: 'rgba(255, 179, 0, 0.4)',
+  },
+  menuBtnDisabled: {
+    opacity: 0.4,
+  },
+  menuBtnDelete: {
+    backgroundColor: 'rgba(255, 82, 82, 0.12)',
+    borderColor: 'rgba(255, 82, 82, 0.4)',
+  },
+  menuBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  menuCancelBtn: {
+    marginTop: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+  },
+  menuCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.55)',
   },
 });
 
