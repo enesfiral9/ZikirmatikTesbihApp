@@ -11,7 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RouteProp, useFocusEffect } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
 
 import { RootStackParamList, Zikir, ZikirFormData } from '../types';
 import { THEMES, Theme } from '../theme/themes';
@@ -37,6 +37,10 @@ import { useCounter } from '../hooks/useCounter';
 import { useHaptics } from '../hooks/useHaptics';
 import { useZikirDB } from '../hooks/useZikirDB';
 import { isTodayFriday } from '../notifications/fridayNotification';
+import {
+  setVolumeKeyEnabled as setNativeVolumeKeyEnabled,
+  addVolumeKeyListener,
+} from '../../modules/volume-key-listener/src';
 
 type Props = {
   navigation: StackNavigationProp<RootStackParamList, 'Counter'>;
@@ -58,7 +62,9 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [appReady, setAppReady] = useState(false);
   const [targetReachedVisible, setTargetReachedVisible] = useState(false);
   const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
+  const [volumeKeyEnabled, setVolumeKeyEnabled] = useState(true);
   const [fridayBannerDismissed, setFridayBannerDismissed] = useState(false);
+  const isScreenFocused = useIsFocused();
   const showFridayBanner = isTodayFriday() && !fridayBannerDismissed;
   const justFinished = useRef(false);
   const finishBtnAnim = useRef(new Animated.Value(0)).current;
@@ -138,6 +144,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         setCurrentTheme(found);
         setIsNightMode(settings.nightMode);
         setFullScreenTouchEnabled(settings.fullScreenTouch);
+        setVolumeKeyEnabled(settings.volumeKeyEnabled);
         hapticsRefreshRef.current();
 
         const todayStr = getTodayDateStr();
@@ -212,6 +219,35 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     increment();
     haptics.trigger(); // titreşim arka planda, sayımı bekletmeden
   }, [haptics, increment]);
+
+  const handleIncrementRef = useRef(handleIncrement);
+  handleIncrementRef.current = handleIncrement;
+
+  // Fiziksel ses açma/kapama tuşlarıyla zikir çekme (sadece Sayaç ekranı odaktayken ve modal kapalıyken)
+  const shouldListenVolumeKeys =
+    isScreenFocused &&
+    volumeKeyEnabled &&
+    !isLocked &&
+    !saveModalVisible &&
+    !themeModalVisible &&
+    !targetReachedVisible;
+
+  useEffect(() => {
+    if (!shouldListenVolumeKeys) {
+      setNativeVolumeKeyEnabled(false);
+      return;
+    }
+
+    setNativeVolumeKeyEnabled(true);
+    const sub = addVolumeKeyListener(() => {
+      handleIncrementRef.current();
+    });
+
+    return () => {
+      sub.remove();
+      setNativeVolumeKeyEnabled(false);
+    };
+  }, [shouldListenVolumeKeys]);
 
   const handleDecrement = useCallback(() => {
     if (countRef.current === 0) return;

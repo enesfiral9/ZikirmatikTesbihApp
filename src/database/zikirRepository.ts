@@ -202,10 +202,23 @@ export const setFullScreenTouchEnabled = async (
   enabled: boolean
 ): Promise<void> => setSetting(db, 'fullscreen_touch', enabled ? '1' : '0');
 
+export const getVolumeKeyEnabled = async (
+  db: SQLiteDatabase
+): Promise<boolean> => {
+  const val = await getSetting(db, 'volume_key_enabled');
+  return val !== '0';
+};
+
+export const setVolumeKeyEnabled = async (
+  db: SQLiteDatabase,
+  enabled: boolean
+): Promise<void> => setSetting(db, 'volume_key_enabled', enabled ? '1' : '0');
+
 export interface CounterScreenSettings {
   themeId: string;
   nightMode: boolean;
   fullScreenTouch: boolean;
+  volumeKeyEnabled: boolean;
   fridayBannerDismissedDate: string | null;
   zikirResetId: string | null;
 }
@@ -215,7 +228,7 @@ export const getCounterScreenSettings = async (
   db: SQLiteDatabase
 ): Promise<CounterScreenSettings> => {
   const rows = await db.getAllAsync<{ key: string; value: string }>(
-    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'friday_banner_dismissed_date', 'zikir_reset_id')`
+    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'volume_key_enabled', 'friday_banner_dismissed_date', 'zikir_reset_id')`
   );
   const map: Record<string, string> = {};
   for (const r of rows) {
@@ -225,6 +238,7 @@ export const getCounterScreenSettings = async (
     themeId: map['theme_id'] ?? 'emerald',
     nightMode: map['night_mode'] === '1',
     fullScreenTouch: map['fullscreen_touch'] === '1',
+    volumeKeyEnabled: map['volume_key_enabled'] !== '0',
     fridayBannerDismissedDate: map['friday_banner_dismissed_date'] ?? null,
     zikirResetId: map['zikir_reset_id'] || null,
   };
