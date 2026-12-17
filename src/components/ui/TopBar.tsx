@@ -10,6 +10,7 @@ interface Props {
   onOpenThemeModal: () => void;
   isNightMode: boolean;
   onToggleNightMode: () => void;
+  onEnterPocketMode: () => void;
   topBtnBg?: string;
 }
 
@@ -17,10 +18,11 @@ const ICONS: {
   name: keyof typeof Ionicons.glyphMap;
   key: string;
 }[] = [
-  { name: 'menu-outline',          key: 'menu'      },
-  { name: 'phone-portrait-outline', key: 'haptics'  },
-  { name: 'color-palette-outline', key: 'theme'     },
-  { name: 'sunny-outline',         key: 'nightMode' },
+  { name: 'menu-outline',           key: 'menu'       },
+  { name: 'phone-portrait-outline', key: 'haptics'    },
+  { name: 'color-palette-outline',  key: 'theme'      },
+  { name: 'sunny-outline',          key: 'nightMode'  },
+  { name: 'eye-off-outline',        key: 'pocketMode' },
 ];
 
 const TopBar: React.FC<Props> = React.memo(({
@@ -30,13 +32,15 @@ const TopBar: React.FC<Props> = React.memo(({
   onOpenThemeModal,
   isNightMode,
   onToggleNightMode,
+  onEnterPocketMode,
   topBtnBg,
 }) => {
   const handlers: Record<string, () => void> = {
-    menu:      onOpenMenu,
-    haptics:   onToggleHaptics,
-    theme:     onOpenThemeModal,
-    nightMode: onToggleNightMode,
+    menu:       onOpenMenu,
+    haptics:    onToggleHaptics,
+    theme:      onOpenThemeModal,
+    nightMode:  onToggleNightMode,
+    pocketMode: onEnterPocketMode,
   };
 
   return (
@@ -68,7 +72,7 @@ const TopBar: React.FC<Props> = React.memo(({
             ) : (
               <Ionicons
                 name={iconName}
-                size={26}
+                size={24}
                 color={isNightBtn && isNightMode ? '#FFD54F' : colors.textOnDark}
               />
             )}
@@ -89,9 +93,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   iconBtn: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: colors.primaryDark,
     alignItems: 'center',
     justifyContent: 'center',

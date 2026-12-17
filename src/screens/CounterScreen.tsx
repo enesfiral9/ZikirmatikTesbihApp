@@ -32,6 +32,7 @@ import TargetReachedModal from '../components/modals/TargetReachedModal';
 import Toast from '../components/ui/Toast';
 import ZikirParticles from '../components/ui/ZikirParticles';
 import FridayCumaBanner from '../components/ui/FridayCumaBanner';
+import PocketModeOverlay from '../components/ui/PocketModeOverlay';
 
 import { useCounter } from '../hooks/useCounter';
 import { useHaptics } from '../hooks/useHaptics';
@@ -63,6 +64,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [targetReachedVisible, setTargetReachedVisible] = useState(false);
   const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
   const [volumeKeyEnabled, setVolumeKeyEnabled] = useState(true);
+  const [pocketMode, setPocketMode] = useState(false);
   const [fridayBannerDismissed, setFridayBannerDismissed] = useState(false);
   const isScreenFocused = useIsFocused();
   const showFridayBanner = isTodayFriday() && !fridayBannerDismissed;
@@ -84,6 +86,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const { save, updateZikir, setActiveZikirId, getLastActiveZikir } = useZikirDB({ autoLoad: false });
 
   const handleTargetReached = useCallback(async () => {
+    setPocketMode(false);
     await haptics.triggerTargetReached();
     setTargetReachedVisible(true);
   }, [haptics]);
@@ -226,7 +229,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   // Fiziksel ses açma/kapama tuşlarıyla zikir çekme (sadece Sayaç ekranı odaktayken ve modal kapalıyken)
   const shouldListenVolumeKeys =
     isScreenFocused &&
-    volumeKeyEnabled &&
+    (volumeKeyEnabled || pocketMode) &&
     !isLocked &&
     !saveModalVisible &&
     !themeModalVisible &&
@@ -261,6 +264,8 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const handleOpenZikirlerim = useCallback(() => navigation.navigate('Zikirlerim'), [navigation]);
   const handleOpenThemeModal = useCallback(() => setThemeModalVisible(true), []);
   const handleCloseThemeModal = useCallback(() => setThemeModalVisible(false), []);
+  const handleEnterPocketMode = useCallback(() => setPocketMode(true), []);
+  const handleExitPocketMode = useCallback(() => setPocketMode(false), []);
   const handleOpenSaveModal = useCallback(() => setSaveModalVisible(true), []);
   const handleCloseSaveModal = useCallback(() => setSaveModalVisible(false), []);
   const handleCloseTargetReached = useCallback(() => {
@@ -409,7 +414,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
 
       <SafeAreaView style={styles.safeArea} pointerEvents="box-none">
 
-        {/* ── Üst bar: 4 daire buton ── */}
+        {/* ── Üst bar: 5 daire buton ── */}
         <View style={styles.topSection}>
           <TopBar
             onOpenMenu={handleOpenSettings}
@@ -418,6 +423,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
             onOpenThemeModal={handleOpenThemeModal}
             isNightMode={isNightMode}
             onToggleNightMode={handleToggleNightMode}
+            onEnterPocketMode={handleEnterPocketMode}
             topBtnBg={isNightMode ? currentTheme.nightTopBtnBg : currentTheme.topBtnBg}
           />
         </View>
@@ -622,6 +628,14 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         accentColor={isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder}
         glowColor={isNightMode ? currentTheme.nightGlowShadow : currentTheme.glowShadow}
         onHide={handleHideToast}
+      />
+
+      <PocketModeOverlay
+        visible={pocketMode}
+        count={count}
+        target={target}
+        zikirName={activeZikir?.name}
+        onExit={handleExitPocketMode}
       />
     </View>
   );
