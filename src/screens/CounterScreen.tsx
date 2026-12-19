@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   Animated,
+  AppState,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -33,6 +34,7 @@ import Toast from '../components/ui/Toast';
 import ZikirParticles from '../components/ui/ZikirParticles';
 import FridayCumaBanner from '../components/ui/FridayCumaBanner';
 import PocketModeOverlay from '../components/ui/PocketModeOverlay';
+import OverlayPermissionModal from '../components/modals/OverlayPermissionModal';
 
 import { useCounter } from '../hooks/useCounter';
 import { useHaptics } from '../hooks/useHaptics';
@@ -41,6 +43,15 @@ import { isTodayFriday } from '../notifications/fridayNotification';
 import {
   setVolumeKeyEnabled as setNativeVolumeKeyEnabled,
   addVolumeKeyListener,
+  isFloatingOverlaySupported,
+  hasOverlayPermission,
+  requestOverlayPermission,
+  showFloatingOverlay,
+  hideFloatingOverlay,
+  getFloatingState,
+  clearFloatingDirty,
+  minimizeApp,
+  addFloatingStateListener,
 } from '../../modules/volume-key-listener/src';
 
 type Props = {
@@ -66,6 +77,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [volumeKeyEnabled, setVolumeKeyEnabled] = useState(true);
   const [pocketMode, setPocketMode] = useState(false);
   const [fridayBannerDismissed, setFridayBannerDismissed] = useState(false);
+  const [overlayPermVisible, setOverlayPermVisible] = useState(false);
   const isScreenFocused = useIsFocused();
   const showFridayBanner = isTodayFriday() && !fridayBannerDismissed;
   const justFinished = useRef(false);
@@ -101,8 +113,11 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   // ref ile tutuyoruz.
   const activeZikirRef = useRef<Zikir | null>(null);
   const countRef = useRef<number>(0);
+  const targetRef = useRef<number>(0);
+  const pendingOverlayAfterPermission = useRef(false);
+  const hasInitialFloatingSync = useRef(false);
 
-  // activeZikir ve count değiştikçe ref'leri güncelle
+  // activeZikir, count ve target değiştikçe ref'leri güncelle
   useEffect(() => {
     activeZikirRef.current = activeZikir;
   }, [activeZikir]);
@@ -110,6 +125,10 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   useEffect(() => {
     countRef.current = count;
   }, [count]);
+
+  useEffect(() => {
+    targetRef.current = target;
+  }, [target]);
 
   // Cuma banner'ının bugün kapatılıp kapatılmadığını kontrol etmek için tarih formatı
   const getTodayDateStr = (): string => {
@@ -268,6 +287,107 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const handleExitPocketMode = useCallback(() => setPocketMode(false), []);
   const handleOpenSaveModal = useCallback(() => setSaveModalVisible(true), []);
   const handleCloseSaveModal = useCallback(() => setSaveModalVisible(false), []);
+
+  const launchFloatingOverlay = useCallback(() => {
+    const currentZikir = activeZikirRef.current;
+    const shown = showFloatingOverlay({
+      count: countRef.current,
+      target: targetRef.current,
+      zikirId: currentZikir?.id ?? -1,
+      zikirName: currentZikir?.name ?? '',
+      hapticsIntensity: haptics.intensity,
+      isNightMode,
+      accentColorHex: currentTheme.outerBorder,
+    });
+    if (shown) {
+      setPocketMode(false);
+      minimizeApp();
+    }
+  }, [haptics.intensity, isNightMode, currentTheme.outerBorder]);
+
+  const handleOpenMiniScreen = useCallback(() => {
+    if (!hasOverlayPermission()) {
+      setOverlayPermVisible(true);
+      return;
+    }
+    launchFloatingOverlay();
+  }, [launchFloatingOverlay]);
+
+  const handleConfirmOverlayPerm = useCallback(() => {
+    setOverlayPermVisible(false);
+    pendingOverlayAfterPermission.current = true;
+    requestOverlayPermission();
+  }, []);
+
+  const handleCancelOverlayPerm = useCallback(() => {
+    setOverlayPermVisible(false);
+    pendingOverlayAfterPermission.current = false;
+  }, []);
+
+  const syncFloatingState = useCallback(() => {
+    if (!isFloatingOverlaySupported()) return;
+    const state = getFloatingState();
+    if (state.dirty) {
+      const currentZikir = activeZikirRef.current;
+      const matchesActive =
+        (currentZikir === null && state.zikirId === -1) ||
+        (currentZikir !== null && state.zikirId === currentZikir.id);
+      if (matchesActive) {
+        setCount(state.count);
+        markTargetReached(state.count, targetRef.current);
+        if (currentZikir) {
+          updateZikir(currentZikir.id, state.count).catch(() => {});
+          setActiveZikir((prev) => (prev ? { ...prev, count: state.count } : null));
+        }
+      }
+      clearFloatingDirty();
+    }
+    if (state.isShowing) {
+      hideFloatingOverlay();
+    }
+  }, [setCount, markTargetReached, updateZikir]);
+
+  useEffect(() => {
+    if (!isFloatingOverlaySupported()) return;
+
+    const eventSub = addFloatingStateListener((event) => {
+      const state = getFloatingState();
+      const currentZikir = activeZikirRef.current;
+      const matchesActive =
+        (currentZikir === null && state.zikirId === -1) ||
+        (currentZikir !== null && state.zikirId === currentZikir.id);
+      if (matchesActive) {
+        setCount(event.count);
+        markTargetReached(event.count, targetRef.current);
+      }
+    });
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') return;
+      if (pendingOverlayAfterPermission.current) {
+        pendingOverlayAfterPermission.current = false;
+        if (hasOverlayPermission()) {
+          setTimeout(() => {
+            launchFloatingOverlay();
+          }, 120);
+        }
+        return;
+      }
+      syncFloatingState();
+    });
+
+    return () => {
+      eventSub.remove();
+      appStateSub.remove();
+    };
+  }, [setCount, markTargetReached, launchFloatingOverlay, syncFloatingState]);
+
+  useEffect(() => {
+    if (appReady && !hasInitialFloatingSync.current) {
+      hasInitialFloatingSync.current = true;
+      syncFloatingState();
+    }
+  }, [appReady, syncFloatingState]);
   const handleCloseTargetReached = useCallback(() => {
     setTargetReachedVisible(false);
     unlock();
@@ -426,6 +546,30 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
             onEnterPocketMode={handleEnterPocketMode}
             topBtnBg={isNightMode ? currentTheme.nightTopBtnBg : currentTheme.topBtnBg}
           />
+          {isFloatingOverlaySupported() && (
+            <View style={styles.miniScreenRow}>
+              <TouchableOpacity
+                style={[
+                  styles.miniScreenPill,
+                  {
+                    backgroundColor: isNightMode
+                      ? currentTheme.nightTopBtnBg
+                      : 'rgba(0,0,0,0.28)',
+                    borderColor: `${currentTheme.outerBorder}66`,
+                  },
+                ]}
+                onPress={handleOpenMiniScreen}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={t.miniScreenBtn}
+              >
+                <View style={[styles.pipIconOuter, { borderColor: currentTheme.outerBorder }]}>
+                  <View style={[styles.pipIconInner, { backgroundColor: currentTheme.outerBorder }]} />
+                </View>
+                <Text style={styles.miniScreenText}>{t.miniScreenBtn}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* ── Orta: Fiziksel Tesbih Gövdesi ── */}
@@ -637,6 +781,13 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         zikirName={activeZikir?.name}
         onExit={handleExitPocketMode}
       />
+
+      <OverlayPermissionModal
+        visible={overlayPermVisible}
+        accentColor={currentTheme.outerBorder}
+        onConfirm={handleConfirmOverlayPerm}
+        onCancel={handleCancelOverlayPerm}
+      />
     </View>
   );
 };
@@ -668,6 +819,40 @@ const styles = StyleSheet.create({
   topSection: {
     paddingTop: 8,
     paddingHorizontal: 12,
+  },
+
+  miniScreenRow: {
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  miniScreenPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  pipIconOuter: {
+    width: 15,
+    height: 11,
+    borderRadius: 2.5,
+    borderWidth: 1.5,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    padding: 1.5,
+  },
+  pipIconInner: {
+    width: 6,
+    height: 4,
+    borderRadius: 1,
+  },
+  miniScreenText: {
+    color: 'rgba(255,255,255,0.92)',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.3,
   },
 
   /* Orta */

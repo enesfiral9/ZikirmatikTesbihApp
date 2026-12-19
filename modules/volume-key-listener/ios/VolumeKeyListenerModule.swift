@@ -13,7 +13,7 @@ public class VolumeKeyListenerModule: Module {
   public func definition() -> ModuleDefinition {
     Name("VolumeKeyListener")
 
-    Events("onVolumeKeyPress")
+    Events("onVolumeKeyPress", "onFloatingStateChange")
 
     Function("setEnabled") { (enabled: Bool) in
       DispatchQueue.main.async {
@@ -24,6 +24,26 @@ public class VolumeKeyListenerModule: Module {
     Function("setImmersiveMode") { (_: Bool) in
       // iOS hides home indicator via view controller preferences; no-op stub for API parity
     }
+
+    Function("hasOverlayPermission") {
+      return false
+    }
+
+    Function("requestOverlayPermission") {}
+
+    Function("showFloatingOverlay") { (_: Int, _: Int, _: Int, _: String, _: String, _: Bool, _: String) in
+      return false
+    }
+
+    Function("hideFloatingOverlay") {}
+
+    Function("getFloatingState") {
+      return ["count": 0, "zikirId": -1, "dirty": false, "isShowing": false]
+    }
+
+    Function("clearFloatingDirty") {}
+
+    Function("minimizeApp") {}
 
     OnDestroy {
       DispatchQueue.main.async {

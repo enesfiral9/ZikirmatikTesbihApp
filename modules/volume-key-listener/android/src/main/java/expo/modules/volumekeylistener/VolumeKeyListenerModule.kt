@@ -11,7 +11,7 @@ class VolumeKeyListenerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("VolumeKeyListener")
 
-    Events("onVolumeKeyPress")
+    Events("onVolumeKeyPress", "onFloatingStateChange")
 
     Function("setEnabled") { enabled: Boolean ->
       VolumeKeyBridge.isEnabled = enabled
@@ -32,15 +32,73 @@ class VolumeKeyListenerModule : Module() {
       }
     }
 
+    Function("hasOverlayPermission") {
+      val ctx = appContext.reactContext ?: return@Function false
+      FloatingOverlayManager.canDrawOverlays(ctx)
+    }
+
+    Function("requestOverlayPermission") {
+      val ctx = appContext.reactContext
+      if (ctx != null) {
+        FloatingOverlayManager.openOverlayPermissionSettings(ctx)
+      }
+    }
+
+    Function("showFloatingOverlay") { count: Int, target: Int, zikirId: Int, zikirName: String, hapticsIntensity: String, isNightMode: Boolean, accentColorHex: String ->
+      val ctx = appContext.reactContext ?: return@Function false
+      FloatingOverlayManager.show(
+        ctx,
+        count,
+        target,
+        zikirId,
+        zikirName,
+        hapticsIntensity,
+        isNightMode,
+        accentColorHex
+      )
+    }
+
+    Function("hideFloatingOverlay") {
+      val ctx = appContext.reactContext
+      if (ctx != null) {
+        FloatingOverlayManager.hide(ctx)
+      }
+    }
+
+    Function("getFloatingState") {
+      val ctx = appContext.reactContext ?: return@Function mapOf(
+        "count" to 0,
+        "zikirId" to -1,
+        "dirty" to false,
+        "isShowing" to false
+      )
+      FloatingOverlayManager.getSyncedState(ctx)
+    }
+
+    Function("clearFloatingDirty") {
+      val ctx = appContext.reactContext
+      if (ctx != null) {
+        FloatingOverlayManager.clearDirty(ctx)
+      }
+    }
+
+    Function("minimizeApp") {
+      appContext.currentActivity?.moveTaskToBack(true)
+    }
+
     OnCreate {
       VolumeKeyBridge.listener = { direction ->
         sendEvent("onVolumeKeyPress", mapOf("direction" to direction))
+      }
+      FloatingOverlayManager.onStateChanged = { count, isOpen ->
+        sendEvent("onFloatingStateChange", mapOf("count" to count, "isShowing" to isOpen))
       }
     }
 
     OnDestroy {
       VolumeKeyBridge.isEnabled = false
       VolumeKeyBridge.listener = null
+      FloatingOverlayManager.onStateChanged = null
     }
   }
 }

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Zikirmatik: Tesbih",
     "slug": "zikirmatik-tesbih",
-    "version": "1.0.12",
+    "version": "1.0.13",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,18 +14,19 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.zikirmatik.tesbihapp",
-      "buildNumber": "13"
+      "buildNumber": "14"
     },
     "android": {
       "package": "com.zikirmatik.tesbihapp",
-      "versionCode": 15,
+      "versionCode": 16,
       "adaptiveIcon": {
         "backgroundColor": "#2F8439",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "com.google.android.gms.permission.AD_ID"
+        "com.google.android.gms.permission.AD_ID",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
