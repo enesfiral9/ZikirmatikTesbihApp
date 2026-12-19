@@ -17,7 +17,6 @@ import { RouteProp, useFocusEffect, useIsFocused } from '@react-navigation/nativ
 import { RootStackParamList, Zikir, ZikirFormData } from '../types';
 import { THEMES, Theme } from '../theme/themes';
 import * as repo from '../database/zikirRepository';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -273,11 +272,9 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const handleDecrement = useCallback(() => {
     if (countRef.current === 0) return;
-    if (haptics.enabled) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptics.trigger();
     decrement();
-  }, [haptics.enabled, decrement]);
+  }, [haptics, decrement]);
 
   const handleOpenSettings = useCallback(() => navigation.navigate('Settings'), [navigation]);
   const handleOpenZikirlerim = useCallback(() => navigation.navigate('Zikirlerim'), [navigation]);
@@ -779,6 +776,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         count={count}
         target={target}
         zikirName={activeZikir?.name}
+        hapticsEnabled={haptics.enabled}
         onExit={handleExitPocketMode}
       />
 

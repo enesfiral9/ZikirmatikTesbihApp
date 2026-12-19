@@ -9,8 +9,8 @@ import {
   BackHandler,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { vibrateStrongPulse } from '../../hooks/useHaptics';
 import { setImmersiveMode } from '../../../modules/volume-key-listener/src';
 
 interface Props {
@@ -18,6 +18,7 @@ interface Props {
   count: number;
   target: number;
   zikirName?: string;
+  hapticsEnabled?: boolean;
   onExit: () => void;
 }
 
@@ -28,6 +29,7 @@ const PocketModeOverlay: React.FC<Props> = React.memo(({
   count,
   target,
   zikirName,
+  hapticsEnabled = true,
   onExit,
 }) => {
   const { t } = useLanguage();
@@ -64,10 +66,12 @@ const PocketModeOverlay: React.FC<Props> = React.memo(({
       timerRef.current = null;
       setIsHolding(false);
       progressAnim.setValue(0);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      if (hapticsEnabled) {
+        vibrateStrongPulse();
+      }
       onExit();
     }, HOLD_DURATION_MS);
-  }, [progressAnim, onExit]);
+  }, [progressAnim, hapticsEnabled, onExit]);
 
   // Cep modundayken StatusBar ve alt sistem navigasyon çubuğunu gizle, çıkınca geri getir; Android geri tuşunu kilitle
   useEffect(() => {

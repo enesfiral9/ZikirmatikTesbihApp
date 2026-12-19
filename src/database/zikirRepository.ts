@@ -172,17 +172,20 @@ export const setNightMode = async (
   enabled: boolean
 ): Promise<void> => setSetting(db, 'night_mode', enabled ? '1' : '0');
 
-export type HapticsIntensity = 'off' | 'light' | 'medium' | 'heavy';
+export type HapticsIntensity = 'off' | 'heavy';
 
 export const getHapticsIntensity = async (
   db: SQLiteDatabase
 ): Promise<HapticsIntensity> => {
   const val = await getSetting(db, 'haptics_intensity');
-  if (val === 'off' || val === 'light' || val === 'medium' || val === 'heavy') {
-    return val;
+  if (val === 'off') {
+    return 'off';
+  }
+  if (val === 'light' || val === 'medium' || val === 'heavy') {
+    return 'heavy';
   }
   const old = await getSetting(db, 'haptics_enabled');
-  return old === '0' ? 'off' : 'medium';
+  return old === '0' ? 'off' : 'heavy';
 };
 
 export const setHapticsIntensity = async (

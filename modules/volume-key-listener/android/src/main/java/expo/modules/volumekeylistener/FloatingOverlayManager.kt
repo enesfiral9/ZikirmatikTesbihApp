@@ -326,9 +326,10 @@ object FloatingOverlayManager {
         val cur = prefs.getInt(KEY_COUNT, initialCount)
         if (cur > 0) {
           val next = cur - 1
+          val hapticsLevel = prefs.getString(KEY_HAPTICS, "heavy") ?: "heavy"
           prefs.edit().putInt(KEY_COUNT, next).putBoolean(KEY_DIRTY, true).apply()
           updateDisplay(next, target)
-          vibrate(context, "light")
+          vibrate(context, hapticsLevel)
           onStateChanged?.invoke(next, true)
         }
       }
@@ -375,7 +376,7 @@ object FloatingOverlayManager {
           v.animate().scaleX(1f).scaleY(1f).setDuration(100).start()
           val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
           val next = prefs.getInt(KEY_COUNT, initialCount) + 1
-          val hapticsLevel = prefs.getString(KEY_HAPTICS, "medium") ?: "medium"
+          val hapticsLevel = prefs.getString(KEY_HAPTICS, "heavy") ?: "heavy"
           prefs.edit().putInt(KEY_COUNT, next).putBoolean(KEY_DIRTY, true).apply()
           updateDisplay(next, target)
           if (target > 0 && next == target) {
@@ -475,18 +476,9 @@ object FloatingOverlayManager {
   private fun vibrate(context: Context, intensity: String) {
     if (intensity == "off") return
     val vib = getVibrator(context) ?: return
-    val duration = when (intensity) {
-      "light" -> 18L
-      "heavy" -> 42L
-      else -> 28L
-    }
+    val duration = 50L
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val amplitude = when (intensity) {
-        "light" -> 90
-        "heavy" -> 255
-        else -> 170
-      }
-      vib.vibrate(VibrationEffect.createOneShot(duration, amplitude))
+      vib.vibrate(VibrationEffect.createOneShot(duration, 255))
     } else {
       @Suppress("DEPRECATION")
       vib.vibrate(duration)
@@ -498,12 +490,11 @@ object FloatingOverlayManager {
     if (intensity == "off") return
     val vib = getVibrator(context) ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val pattern = longArrayOf(0, 70, 60, 70, 60, 120)
-      val amps = intArrayOf(0, 200, 0, 200, 0, 255)
+      val pattern = longArrayOf(0, 85, 55, 85, 55, 160)
+      val amps = intArrayOf(0, 255, 0, 255, 0, 255)
       vib.vibrate(VibrationEffect.createWaveform(pattern, amps, -1))
     } else {
-      @Suppress("DEPRECATION")
-      vib.vibrate(longArrayOf(0, 70, 60, 70, 60, 120), -1)
+      vib.vibrate(longArrayOf(0, 85, 55, 85, 55, 160), -1)
     }
   }
 }

@@ -20,7 +20,6 @@ import { RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../types';
 import { THEMES, Theme } from '../theme/themes';
 import * as repo from '../database/zikirRepository';
-import { HapticsIntensity } from '../database/zikirRepository';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Language } from '../constants/translations';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -95,7 +94,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const db = useSQLiteContext();
   const [fullScreenTouch, setFullScreenTouch] = useState(false);
   const [volumeKeyEnabled, setVolumeKeyEnabled] = useState(true);
-  const [hapticsIntensity, setHapticsIntensityState] = useState<HapticsIntensity>('medium');
+  const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [isNightMode, setIsNightMode] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
 
@@ -110,15 +109,15 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
       setCurrentTheme(found);
       setIsNightMode(nightMode);
-      setHapticsIntensityState(haptics);
+      setHapticsEnabled(haptics !== 'off');
       setFullScreenTouch(fst);
       setVolumeKeyEnabled(vke);
     });
   }, []);
 
-  const handleSetHaptics = (intensity: HapticsIntensity) => {
-    setHapticsIntensityState(intensity);
-    repo.setHapticsIntensity(db, intensity);
+  const handleToggleHaptics = (val: boolean) => {
+    setHapticsEnabled(val);
+    repo.setHapticsIntensity(db, val ? 'heavy' : 'off');
   };
 
   const accentColor = isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder;
@@ -156,13 +155,6 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const bgGradient = (
     isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient
   ) as [string, string, string];
-
-  const hapticsOptions: { level: HapticsIntensity; label: string }[] = [
-    { level: 'off', label: t.hapticOff },
-    { level: 'light', label: t.hapticLight },
-    { level: 'medium', label: t.hapticMedium },
-    { level: 'heavy', label: t.hapticHeavy },
-  ];
 
   return (
     <View style={{ flex: 1 }}>
@@ -277,39 +269,21 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               }
             />
 
-            {/* Titreşim Şiddeti (Off, Light, Medium, Heavy) */}
-            <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 12 }}>
-                <View style={[sStyles.rowIconWrap, { backgroundColor: accentColor + '1A' }]}>
-                  <MaterialCommunityIcons name="vibrate" size={20} color={accentColor} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={sStyles.rowLabel}>{t.hapticFeedback}</Text>
-                  <Text style={sStyles.rowSublabel}>{t.hapticFeedbackDesc}</Text>
-                </View>
+            {/* Tek Mod: Güçlü Titreşim Aç/Kapat */}
+            <View style={sStyles.row}>
+              <View style={[sStyles.rowIconWrap, { backgroundColor: accentColor + '1A' }]}>
+                <MaterialCommunityIcons name="vibrate" size={20} color={accentColor} />
               </View>
-
-              <View style={sStyles.langRow}>
-                {hapticsOptions.map((opt) => {
-                  const isActive = hapticsIntensity === opt.level;
-                  return (
-                    <TouchableOpacity
-                      key={opt.level}
-                      style={[
-                        sStyles.langBtn,
-                        { paddingVertical: 8 },
-                        isActive && { backgroundColor: accentColor, borderColor: accentColor },
-                      ]}
-                      onPress={() => handleSetHaptics(opt.level)}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={[sStyles.langLabel, { fontSize: 12 }, isActive && { color: '#111', fontWeight: '700' }]}>
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+              <View style={sStyles.rowContent}>
+                <Text style={sStyles.rowLabel}>{t.hapticFeedback}</Text>
+                <Text style={sStyles.rowSublabel}>{t.hapticFeedbackDesc}</Text>
               </View>
+              <Switch
+                value={hapticsEnabled}
+                onValueChange={handleToggleHaptics}
+                trackColor={{ false: '#444', true: accentColor }}
+                thumbColor={hapticsEnabled ? '#FFF' : '#888'}
+              />
             </View>
           </View>
 
