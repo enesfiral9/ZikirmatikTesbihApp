@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { setImmersiveMode } from '../../../modules/volume-key-listener/src';
 
 interface Props {
   visible: boolean;
@@ -68,13 +69,15 @@ const PocketModeOverlay: React.FC<Props> = React.memo(({
     }, HOLD_DURATION_MS);
   }, [progressAnim, onExit]);
 
-  // Cep modundayken StatusBar'ı gizle, çıkınca geri getir; Android geri tuşunu kilitle
+  // Cep modundayken StatusBar ve alt sistem navigasyon çubuğunu gizle, çıkınca geri getir; Android geri tuşunu kilitle
   useEffect(() => {
     StatusBar.setHidden(visible, 'fade');
+    setImmersiveMode(visible);
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => {
       StatusBar.setHidden(false, 'fade');
+      setImmersiveMode(false);
       sub.remove();
       cancelHold();
     };

@@ -21,6 +21,10 @@ public class VolumeKeyListenerModule: Module {
       }
     }
 
+    Function("setImmersiveMode") { (_: Bool) in
+      // iOS hides home indicator via view controller preferences; no-op stub for API parity
+    }
+
     OnDestroy {
       DispatchQueue.main.async {
         self.setListeningEnabled(false)

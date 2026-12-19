@@ -8,6 +8,7 @@ export interface VolumeKeyPressEvent {
 
 interface NativeVolumeKeyModule {
   setEnabled: (enabled: boolean) => void;
+  setImmersiveMode?: (enabled: boolean) => void;
   addListener: (
     eventName: 'onVolumeKeyPress',
     listener: (event: VolumeKeyPressEvent) => void
@@ -20,6 +21,10 @@ export const isVolumeKeySupported = (): boolean => nativeModule !== null;
 
 export const setVolumeKeyEnabled = (enabled: boolean): void => {
   nativeModule?.setEnabled(enabled);
+};
+
+export const setImmersiveMode = (enabled: boolean): void => {
+  nativeModule?.setImmersiveMode?.(enabled);
 };
 
 export const addVolumeKeyListener = (

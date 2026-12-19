@@ -1,6 +1,6 @@
 {
   "name": "zikir",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/amiri": "^0.2.2",
