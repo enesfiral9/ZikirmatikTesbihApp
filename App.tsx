@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
+import { NavigationContainer, DarkTheme } from '@react-navigation/native';
+import { createStackNavigator, CardStyleInterpolators } from '@react-navigation/stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SQLiteProvider } from 'expo-sqlite';
@@ -23,6 +23,17 @@ import {
 SplashScreen.preventAutoHideAsync();
 
 const Stack = createStackNavigator<RootStackParamList>();
+
+const ROOT_BG = '#0D2B10';
+
+const navTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: ROOT_BG,
+    card: ROOT_BG,
+  },
+};
 
 const DB_INIT_SQL = `
   PRAGMA journal_mode = WAL;
@@ -51,7 +62,7 @@ export default function App() {
   }, []);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: ROOT_BG }}>
       <SafeAreaProvider>
         <SQLiteProvider
           databaseName="zikirmatik.db"
@@ -63,10 +74,15 @@ export default function App() {
         >
           <LanguageProvider>
             <StatusBar style="light" />
-            <NavigationContainer>
+            <NavigationContainer theme={navTheme}>
               <Stack.Navigator
                 initialRouteName="Counter"
-                screenOptions={{ headerShown: false, cardStyleInterpolator: undefined }}
+                detachInactiveScreens={false}
+                screenOptions={{
+                  headerShown: false,
+                  cardStyle: { backgroundColor: ROOT_BG },
+                  cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
+                }}
               >
                 <Stack.Screen name="Counter" component={CounterScreen} />
                 <Stack.Screen name="Zikirlerim" component={ZikirlerimScreen} />
