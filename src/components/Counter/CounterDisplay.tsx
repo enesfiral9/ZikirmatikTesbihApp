@@ -21,8 +21,6 @@ const CounterDisplay: React.FC<Props> = React.memo(({
   nightDimText,
 }) => {
   const displayStr = String(count);
-  const totalDigits = Math.max(displayStr.length, 5);
-  const dimStr = '8'.repeat(totalDigits);
   const progress = target > 0 ? Math.min(count / target, 1) : 0;
   const barWidth = `${Math.round(progress * 100)}%` as any;
 
@@ -43,16 +41,6 @@ const CounterDisplay: React.FC<Props> = React.memo(({
             isNightMode && nightLcdInner ? { backgroundColor: nightLcdInner } : null,
           ]}
         >
-          {/* Dim segment arka planı */}
-          <Text
-            style={[
-              styles.dimText,
-              isNightMode && styles.dimTextNight,
-              isNightMode && nightDimText ? { color: nightDimText } : null,
-            ]}
-          >
-            {dimStr}
-          </Text>
           {/* Gerçek değer */}
           <Text
             style={[
@@ -114,17 +102,6 @@ const styles = StyleSheet.create({
   },
   lcdInnerNight: {
     backgroundColor: '#0F1A0E',
-  },
-  dimText: {
-    position: 'absolute',
-    fontSize: 44,
-    fontFamily: 'monospace',
-    color: 'rgba(0,0,0,0.12)',     // çok soluk — referanstaki dim segment
-    letterSpacing: 6,
-    includeFontPadding: false,
-  },
-  dimTextNight: {
-    color: 'rgba(118, 255, 3, 0.12)',
   },
   valueText: {
     fontSize: 44,
