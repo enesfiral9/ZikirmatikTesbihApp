@@ -224,6 +224,7 @@ export interface CounterScreenSettings {
   volumeKeyEnabled: boolean;
   fridayBannerDismissedDate: string | null;
   zikirResetId: string | null;
+  backupRestored: boolean;
 }
 
 /** CounterScreen için gereken tüm ayarları tek SQLite sorgusunda çeker */
@@ -231,7 +232,7 @@ export const getCounterScreenSettings = async (
   db: SQLiteDatabase
 ): Promise<CounterScreenSettings> => {
   const rows = await db.getAllAsync<{ key: string; value: string }>(
-    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'volume_key_enabled', 'friday_banner_dismissed_date', 'zikir_reset_id')`
+    `SELECT key, value FROM settings WHERE key IN ('theme_id', 'night_mode', 'fullscreen_touch', 'volume_key_enabled', 'friday_banner_dismissed_date', 'zikir_reset_id', 'backup_restored')`
   );
   const map: Record<string, string> = {};
   for (const r of rows) {
@@ -244,5 +245,172 @@ export const getCounterScreenSettings = async (
     volumeKeyEnabled: map['volume_key_enabled'] !== '0',
     fridayBannerDismissedDate: map['friday_banner_dismissed_date'] ?? null,
     zikirResetId: map['zikir_reset_id'] || null,
+    backupRestored: map['backup_restored'] === '1',
   };
+};
+
+// ── Backup (Export / Import) ──────────────────────────────────────────────────
+
+export interface BackupZikir {
+  name: string;
+  arabicName: string;
+  count: number;
+  target: number;
+  createdAt: string; // Raw ISO 8601 timestamp
+}
+
+export interface BackupSettings {
+  theme_id?: string;
+  night_mode?: string;
+  fullscreen_touch?: string;
+  volume_key_enabled?: string;
+  haptics_intensity?: string;
+  app_language?: string;
+}
+
+const BACKUP_SETTING_KEYS: (keyof BackupSettings)[] = [
+  'theme_id',
+  'night_mode',
+  'fullscreen_touch',
+  'volume_key_enabled',
+  'haptics_intensity',
+  'app_language',
+];
+
+export const exportAllData = async (
+  db: SQLiteDatabase
+): Promise<{ zikirler: BackupZikir[]; settings: BackupSettings }> => {
+  const rows = await db.getAllAsync<{
+    name: string;
+    arabic_name: string | null;
+    count: number;
+    target: number;
+    created_at: string;
+  }>('SELECT name, arabic_name, count, target, created_at FROM zikirler ORDER BY created_at DESC');
+
+  const settingRows = await db.getAllAsync<{ key: string; value: string }>(
+    `SELECT key, value FROM settings WHERE key IN (${BACKUP_SETTING_KEYS.map(() => '?').join(', ')})`,
+    ...BACKUP_SETTING_KEYS
+  );
+
+  const settings: BackupSettings = {};
+  for (const r of settingRows) {
+    if (BACKUP_SETTING_KEYS.includes(r.key as keyof BackupSettings)) {
+      settings[r.key as keyof BackupSettings] = r.value;
+    }
+  }
+
+  return {
+    zikirler: rows.map((r) => ({
+      name: r.name,
+      arabicName: r.arabic_name ?? '',
+      count: r.count,
+      target: r.target,
+      createdAt: r.created_at,
+    })),
+    settings,
+  };
+};
+
+const makeDuplicateKey = (z: BackupZikir): string =>
+  `${z.name.trim()}|${z.arabicName.trim()}|${z.count}|${z.target}|${z.createdAt}`;
+
+export const importAllData = async (
+  db: SQLiteDatabase,
+  zikirler: BackupZikir[],
+  settings: BackupSettings | undefined,
+  mode: 'merge' | 'replace'
+): Promise<{ importedCount: number; skippedCount: number }> => {
+  let importedCount = 0;
+  let skippedCount = 0;
+
+  await db.withTransactionAsync(async () => {
+    if (mode === 'replace') {
+      await db.runAsync('DELETE FROM zikirler');
+      for (const z of zikirler) {
+        await db.runAsync(
+          `INSERT INTO zikirler (name, arabic_name, count, target, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+          z.name,
+          z.arabicName,
+          z.count,
+          z.target,
+          z.createdAt
+        );
+        importedCount++;
+      }
+
+      if (settings) {
+        for (const key of BACKUP_SETTING_KEYS) {
+          const val = settings[key];
+          if (typeof val === 'string') {
+            const normalized =
+              key === 'haptics_intensity' ? (val === 'off' ? 'off' : 'heavy') : val;
+            await db.runAsync(
+              'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+              key,
+              normalized
+            );
+          }
+        }
+      }
+
+      await db.runAsync(
+        'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+        'active_zikir_id',
+        'none'
+      );
+      await db.runAsync(
+        'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+        'zikir_reset_id',
+        ''
+      );
+      await db.runAsync(
+        'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+        'backup_restored',
+        '1'
+      );
+    } else {
+      const existingRows = await db.getAllAsync<{
+        name: string;
+        arabic_name: string | null;
+        count: number;
+        target: number;
+        created_at: string;
+      }>('SELECT name, arabic_name, count, target, created_at FROM zikirler');
+
+      const existingKeys = new Set(
+        existingRows.map((r) =>
+          makeDuplicateKey({
+            name: r.name,
+            arabicName: r.arabic_name ?? '',
+            count: r.count,
+            target: r.target,
+            createdAt: r.created_at,
+          })
+        )
+      );
+
+      for (const z of zikirler) {
+        const key = makeDuplicateKey(z);
+        if (existingKeys.has(key)) {
+          skippedCount++;
+          continue;
+        }
+        existingKeys.add(key);
+        await db.runAsync(
+          `INSERT INTO zikirler (name, arabic_name, count, target, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+          z.name,
+          z.arabicName,
+          z.count,
+          z.target,
+          z.createdAt
+        );
+        importedCount++;
+      }
+    }
+  });
+
+  return { importedCount, skippedCount };
 };

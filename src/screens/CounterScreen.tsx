@@ -173,6 +173,15 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           setFridayBannerDismissed(true);
         }
 
+        if (settings.backupRestored) {
+          repo.setSetting(db, 'backup_restored', '0');
+          reset();
+          setTarget(0);
+          setActiveZikir(null);
+          setAppReady(true);
+          return;
+        }
+
         if (route.params?.activeZikir) {
           // Zikirlerim ekranından seçilerek gelindi — yeni zikiri yükle
           const z = route.params.activeZikir as Zikir;

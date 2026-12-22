@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Alert,
   ScrollView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +21,8 @@ import { RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../types';
 import { THEMES, Theme } from '../theme/themes';
 import * as repo from '../database/zikirRepository';
+import { exportBackupToShare, pickAndParseBackup, saveBackupToDevice } from '../utils/backup';
+import BackupModal, { BackupModalMode } from '../components/modals/BackupModal';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Language } from '../constants/translations';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -97,8 +100,10 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [isNightMode, setIsNightMode] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupModalMode, setBackupModalMode] = useState<BackupModalMode>(null);
 
-  useEffect(() => {
+  const loadSettings = useCallback(() => {
     Promise.all([
       repo.getThemeId(db),
       repo.getNightMode(db),
@@ -113,11 +118,140 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       setFullScreenTouch(fst);
       setVolumeKeyEnabled(vke);
     });
-  }, []);
+  }, [db]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   const handleToggleHaptics = (val: boolean) => {
     setHapticsEnabled(val);
     repo.setHapticsIntensity(db, val ? 'heavy' : 'off');
+  };
+
+  const handleOpenExportModal = () => {
+    if (backupBusy) return;
+    setBackupModalMode('export');
+  };
+
+  const handleOpenImportModal = () => {
+    if (backupBusy) return;
+    setBackupModalMode('import');
+  };
+
+  const handleCloseBackupModal = () => {
+    if (backupBusy) return;
+    setBackupModalMode(null);
+  };
+
+  const handleSaveToDevice = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const res = await saveBackupToDevice(db);
+      if (res.status === 'empty') {
+        setBackupModalMode(null);
+        Alert.alert(t.backupEmptyTitle, t.backupEmptyMsg);
+      } else if (res.status === 'saved') {
+        setBackupModalMode(null);
+        Alert.alert(
+          t.backupSaveSuccessTitle,
+          `${res.fileName} (${res.count})\n${t.backupSaveSuccessMsg}`
+        );
+      }
+    } catch {
+      setBackupModalMode(null);
+      Alert.alert(t.backupErrorTitle, t.backupExportErrorMsg);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleShareBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const res = await exportBackupToShare(db, t.backupDialogTitle);
+      setBackupModalMode(null);
+      if (res.status === 'empty') {
+        Alert.alert(t.backupEmptyTitle, t.backupEmptyMsg);
+      } else if (res.status === 'unavailable') {
+        Alert.alert(t.backupErrorTitle, t.backupUnavailableMsg);
+      }
+    } catch {
+      setBackupModalMode(null);
+      Alert.alert(t.backupErrorTitle, t.backupExportErrorMsg);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const runRestore = async (
+    zikirler: repo.BackupZikir[],
+    settings: repo.BackupSettings | undefined,
+    mode: 'merge' | 'replace'
+  ) => {
+    setBackupBusy(true);
+    try {
+      const { importedCount, skippedCount } = await repo.importAllData(db, zikirler, settings, mode);
+      if (mode === 'replace') {
+        if (settings?.app_language === 'tr' || settings?.app_language === 'en') {
+          setLanguage(settings.app_language);
+        }
+        loadSettings();
+        Alert.alert(t.backupRestoreDoneTitle, `${importedCount} ${t.backupReplacedDone}`);
+      } else {
+        const msg =
+          skippedCount > 0
+            ? `${importedCount} ${t.backupMergedAdded}\n${skippedCount} ${t.backupMergedSkipped}`
+            : `${importedCount} ${t.backupMergedAdded}`;
+        Alert.alert(t.backupRestoreDoneTitle, msg);
+      }
+    } catch {
+      Alert.alert(t.backupErrorTitle, t.backupInvalidMsg);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handlePickImportFile = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const picked = await pickAndParseBackup();
+      setBackupBusy(false);
+      setBackupModalMode(null);
+      if (picked.status === 'canceled') return;
+      if (picked.status === 'invalid') {
+        Alert.alert(t.backupInvalidTitle, t.backupInvalidMsg);
+        return;
+      }
+
+      Alert.alert(
+        t.backupRestoreTitle,
+        `${picked.zikirler.length} ${t.backupFoundSuffix}`,
+        [
+          { text: t.cancelBtn, style: 'cancel' },
+          {
+            text: t.backupMergeBtn,
+            onPress: () => {
+              runRestore(picked.zikirler, picked.settings, 'merge');
+            },
+          },
+          {
+            text: t.backupReplaceBtn,
+            style: 'destructive',
+            onPress: () => {
+              runRestore(picked.zikirler, picked.settings, 'replace');
+            },
+          },
+        ]
+      );
+    } catch {
+      setBackupBusy(false);
+      setBackupModalMode(null);
+      Alert.alert(t.backupInvalidTitle, t.backupInvalidMsg);
+    }
   };
 
   const accentColor = isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder;
@@ -287,6 +421,35 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           </View>
 
+          {/* ── Data Backup (Export / Import) ── */}
+          <View style={sStyles.card}>
+            <SectionHeader
+              icon="cloud-outline"
+              title={t.dataBackup}
+              color={accentColor}
+            />
+
+            <RowItem
+              icon="cloud-upload-outline"
+              iconColor={accentColor}
+              label={t.exportBackup}
+              sublabel={t.exportBackupDesc}
+              onPress={backupBusy ? undefined : handleOpenExportModal}
+              right={backupBusy ? <ActivityIndicator size="small" color={accentColor} /> : undefined}
+              showDivider
+            />
+
+            <RowItem
+              icon="cloud-download-outline"
+              iconColor="#64D2FF"
+              label={t.importBackup}
+              sublabel={t.importBackupDesc}
+              onPress={backupBusy ? undefined : handleOpenImportModal}
+              right={backupBusy ? <ActivityIndicator size="small" color={accentColor} /> : undefined}
+              showDivider={false}
+            />
+          </View>
+
           {/* ── About & Support ── */}
           <View style={sStyles.card}>
             <SectionHeader
@@ -333,6 +496,16 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </ScrollView>
       </SafeAreaView>
+
+      <BackupModal
+        mode={backupModalMode}
+        accentColor={accentColor}
+        busy={backupBusy}
+        onSaveToDevice={handleSaveToDevice}
+        onShare={handleShareBackup}
+        onPickFile={handlePickImportFile}
+        onClose={handleCloseBackupModal}
+      />
     </View>
   );
 };
