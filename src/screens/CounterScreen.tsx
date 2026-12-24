@@ -73,7 +73,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const [appReady, setAppReady] = useState(false);
   const [targetReachedVisible, setTargetReachedVisible] = useState(false);
   const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
-  const [volumeKeyEnabled, setVolumeKeyEnabled] = useState(true);
   const [pocketMode, setPocketMode] = useState(false);
   const [fridayBannerDismissed, setFridayBannerDismissed] = useState(false);
   const [overlayPermVisible, setOverlayPermVisible] = useState(false);
@@ -165,7 +164,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         setCurrentTheme(found);
         setIsNightMode(settings.nightMode);
         setFullScreenTouchEnabled(settings.fullScreenTouch);
-        setVolumeKeyEnabled(settings.volumeKeyEnabled);
         hapticsRefreshRef.current();
 
         const todayStr = getTodayDateStr();
@@ -253,14 +251,15 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   const handleIncrementRef = useRef(handleIncrement);
   handleIncrementRef.current = handleIncrement;
 
-  // Fiziksel ses açma/kapama tuşlarıyla zikir çekme (sadece Sayaç ekranı odaktayken ve modal kapalıyken)
+  // Fiziksel ses açma/kapama tuşlarıyla zikir çekme (sadece Cep Modu aktifken)
   const shouldListenVolumeKeys =
     isScreenFocused &&
-    (volumeKeyEnabled || pocketMode) &&
+    pocketMode &&
     !isLocked &&
     !saveModalVisible &&
     !themeModalVisible &&
-    !targetReachedVisible;
+    !targetReachedVisible &&
+    !overlayPermVisible;
 
   useEffect(() => {
     if (!shouldListenVolumeKeys) {

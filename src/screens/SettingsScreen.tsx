@@ -103,7 +103,6 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const { language, t, setLanguage } = useLanguage();
   const db = useSQLiteContext();
   const [fullScreenTouch, setFullScreenTouch] = useState(false);
-  const [volumeKeyEnabled, setVolumeKeyEnabled] = useState(true);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [isNightMode, setIsNightMode] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
@@ -117,14 +116,12 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       repo.getNightMode(db),
       repo.getHapticsIntensity(db),
       repo.getFullScreenTouchEnabled(db),
-      repo.getVolumeKeyEnabled(db),
-    ]).then(([themeId, nightMode, haptics, fst, vke]) => {
+    ]).then(([themeId, nightMode, haptics, fst]) => {
       const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
       setCurrentTheme(found);
       setIsNightMode(nightMode);
       setHapticsEnabled(haptics !== 'off');
       setFullScreenTouch(fst);
-      setVolumeKeyEnabled(vke);
     });
   }, [db]);
 
@@ -469,25 +466,6 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
                   }}
                   trackColor={{ false: '#444', true: accentColor }}
                   thumbColor={fullScreenTouch ? '#FFF' : '#888'}
-                />
-              }
-            />
-
-            <RowItem
-              icon="volume-medium-outline"
-              iconColor={accentColor}
-              label={t.volumeKeyCount}
-              sublabel={t.volumeKeyCountDesc}
-              showDivider
-              right={
-                <Switch
-                  value={volumeKeyEnabled}
-                  onValueChange={(val) => {
-                    setVolumeKeyEnabled(val);
-                    repo.setVolumeKeyEnabled(db, val);
-                  }}
-                  trackColor={{ false: '#444', true: accentColor }}
-                  thumbColor={volumeKeyEnabled ? '#FFF' : '#888'}
                 />
               }
             />
