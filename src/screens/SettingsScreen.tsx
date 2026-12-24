@@ -26,6 +26,13 @@ import BackupModal, { BackupModalMode } from '../components/modals/BackupModal';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Language } from '../constants/translations';
 import { useSQLiteContext } from 'expo-sqlite';
+import * as Updates from 'expo-updates';
+
+const ANDROID_PACKAGE = 'com.zikirmatik.tesbihapp';
+const PLAY_STORE_APP_URL = `market://details?id=${ANDROID_PACKAGE}`;
+const PLAY_STORE_WEB_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
+const PLAY_STORE_REVIEW_WEB_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}&showAllReviews=true`;
+const IOS_APP_STORE_ID = '';
 
 type Props = {
   navigation: StackNavigationProp<RootStackParamList, 'Settings'>;
@@ -102,6 +109,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupModalMode, setBackupModalMode] = useState<BackupModalMode>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const loadSettings = useCallback(() => {
     Promise.all([
@@ -265,19 +273,100 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
     } catch (_) {}
   };
 
-  const handleRateApp = () => {
-    const url =
-      Platform.OS === 'ios'
-        ? 'https://apps.apple.com/app/id000000000'
-        : 'https://play.google.com/store/apps';
-    Linking.openURL(url).catch(() => {
+  const openStorePage = async (forReview = false): Promise<boolean> => {
+    if (Platform.OS === 'ios') {
+      if (!IOS_APP_STORE_ID) return false;
+      const suffix = forReview ? '?action=write-review' : '';
+      const nativeUrl = `itms-apps://itunes.apple.com/app/id${IOS_APP_STORE_ID}${suffix}`;
+      const webUrl = `https://apps.apple.com/app/id${IOS_APP_STORE_ID}${suffix}`;
+      try {
+        await Linking.openURL(nativeUrl);
+        return true;
+      } catch {
+        try {
+          await Linking.openURL(webUrl);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    }
+
+    const webFallback = forReview ? PLAY_STORE_REVIEW_WEB_URL : PLAY_STORE_WEB_URL;
+    try {
+      await Linking.openURL(PLAY_STORE_APP_URL);
+      return true;
+    } catch {
+      try {
+        await Linking.openURL(webFallback);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  };
+
+  const handleRateApp = async () => {
+    const opened = await openStorePage(true);
+    if (!opened) {
       Alert.alert(
         t.rateApp,
         language === 'tr'
           ? 'Uygulamamızı değerlendirdiğiniz için teşekkür ederiz!'
           : 'Thank you for rating our app!',
       );
-    });
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+
+    if (__DEV__ || !Updates.isEnabled) {
+      await openStorePage(false);
+      return;
+    }
+
+    setCheckingUpdate(true);
+    try {
+      const checkResult = await Updates.checkForUpdateAsync();
+      if (checkResult.isAvailable || checkResult.isRollBackToEmbedded) {
+        const fetchResult = await Updates.fetchUpdateAsync();
+        if (fetchResult.isNew || fetchResult.isRollBackToEmbedded) {
+          Alert.alert(t.updateReadyTitle, t.updateReadyMsg, [
+            { text: t.laterBtn, style: 'cancel' },
+            {
+              text: t.restartNowBtn,
+              onPress: () => {
+                Updates.reloadAsync().catch(() => {});
+              },
+            },
+          ]);
+          return;
+        }
+      }
+
+      Alert.alert(t.updateUpToDateTitle, t.updateUpToDateMsg, [
+        { text: t.close, style: 'cancel' },
+        {
+          text: t.openStoreBtn,
+          onPress: () => {
+            openStorePage(false);
+          },
+        },
+      ]);
+    } catch {
+      Alert.alert(t.updateErrorTitle, t.updateErrorMsg, [
+        { text: t.close, style: 'cancel' },
+        {
+          text: t.openStoreBtn,
+          onPress: () => {
+            openStorePage(false);
+          },
+        },
+      ]);
+    } finally {
+      setCheckingUpdate(false);
+    }
   };
 
   const handleContact = () => {
@@ -473,6 +562,16 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               label={t.rateApp}
               sublabel={t.rateOnStore}
               onPress={handleRateApp}
+              showDivider
+            />
+
+            <RowItem
+              icon="arrow-up-circle-outline"
+              iconColor="#5AC8FA"
+              label={t.updateApp}
+              sublabel={checkingUpdate ? t.updateCheckingDesc : t.updateAppDesc}
+              onPress={checkingUpdate ? undefined : handleCheckUpdate}
+              right={checkingUpdate ? <ActivityIndicator size="small" color={accentColor} /> : undefined}
               showDivider
             />
 
