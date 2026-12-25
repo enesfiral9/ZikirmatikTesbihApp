@@ -19,11 +19,11 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RouteProp } from '@react-navigation/native';
 
 import { RootStackParamList } from '../types';
-import { THEMES, Theme } from '../theme/themes';
 import * as repo from '../database/zikirRepository';
 import { exportBackupToShare, pickAndParseBackup, saveBackupToDevice } from '../utils/backup';
 import BackupModal, { BackupModalMode } from '../components/modals/BackupModal';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { Language } from '../constants/translations';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Updates from 'expo-updates';
@@ -101,25 +101,19 @@ const RowItem = ({
 
 const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const { language, t, setLanguage } = useLanguage();
+  const { bgGradient, accentColor, refreshTheme } = useTheme();
   const db = useSQLiteContext();
   const [fullScreenTouch, setFullScreenTouch] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
-  const [isNightMode, setIsNightMode] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupModalMode, setBackupModalMode] = useState<BackupModalMode>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const loadSettings = useCallback(() => {
     Promise.all([
-      repo.getThemeId(db),
-      repo.getNightMode(db),
       repo.getHapticsIntensity(db),
       repo.getFullScreenTouchEnabled(db),
-    ]).then(([themeId, nightMode, haptics, fst]) => {
-      const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
-      setCurrentTheme(found);
-      setIsNightMode(nightMode);
+    ]).then(([haptics, fst]) => {
       setHapticsEnabled(haptics !== 'off');
       setFullScreenTouch(fst);
     });
@@ -203,6 +197,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         if (settings?.app_language === 'tr' || settings?.app_language === 'en') {
           setLanguage(settings.app_language);
         }
+        await refreshTheme();
         loadSettings();
         Alert.alert(t.backupRestoreDoneTitle, `${importedCount} ${t.backupReplacedDone}`);
       } else {
@@ -258,8 +253,6 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       Alert.alert(t.backupInvalidTitle, t.backupInvalidMsg);
     }
   };
-
-  const accentColor = isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder;
 
   const handleShare = async () => {
     try {
@@ -372,12 +365,8 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
     });
   };
 
-  const bgGradient = (
-    isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient
-  ) as [string, string, string];
-
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: bgGradient[0] }}>
       {/* Dynamic background gradient */}
       <LinearGradient
         colors={bgGradient}

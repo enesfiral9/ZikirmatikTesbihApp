@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -20,9 +20,7 @@ import { RootStackParamList, Zikir } from '../types';
 import { useZikirDB } from '../hooks/useZikirDB';
 import ZikirListItem from '../components/ZikirList/ZikirListItem';
 import { useLanguage } from '../contexts/LanguageContext';
-import { THEMES, Theme } from '../theme/themes';
-import * as repo from '../database/zikirRepository';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useTheme } from '../contexts/ThemeContext';
 
 type Props = {
   navigation: StackNavigationProp<RootStackParamList, 'Zikirlerim'>;
@@ -30,26 +28,17 @@ type Props = {
 
 const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useLanguage();
-  const db = useSQLiteContext();
+  const { bgGradient, accentColor } = useTheme();
   const { zikirler, activeZikirId, loading, resetZikir, deleteZikir, refresh } = useZikirDB({ autoLoad: false });
   const insets = useSafeAreaInsets();
 
-  const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
-  const [isNightMode, setIsNightMode] = useState(false);
   const [menuItem, setMenuItem] = useState<Zikir | null>(null);
 
-  // Tema ve gece modunu yükle
+  // Ekran odağa gelince listeyi yenile
   useFocusEffect(
     useCallback(() => {
       refresh();
-      Promise.all([repo.getThemeId(db), repo.getNightMode(db)]).then(
-        ([themeId, nightMode]) => {
-          const found = THEMES.find((th) => th.id === themeId) ?? THEMES[0];
-          setCurrentTheme(found);
-          setIsNightMode(nightMode);
-        }
-      );
-    }, [db, refresh])
+    }, [refresh])
   );
 
   const handleSelectZikir = useCallback(
@@ -100,14 +89,6 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
     [activeZikirId, handleSelectZikir, handleOpenMenu]
   );
 
-  const accentColor = isNightMode
-    ? currentTheme.nightLcdText
-    : currentTheme.outerBorder;
-
-  const bgGradient = (
-    isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient
-  ) as [string, string, string];
-
   // Header için temanın ilk gradyan rengi (en koyu)
   const headerBg = bgGradient[0];
 
@@ -117,7 +98,7 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
   const cardBg = 'rgba(255,255,255,0.06)';
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: headerBg }]}>
       <StatusBar barStyle="light-content" backgroundColor={headerBg} />
 
       {/* Gradyan Arka Plan */}

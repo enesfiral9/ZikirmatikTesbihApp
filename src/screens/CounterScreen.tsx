@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -15,10 +15,10 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RouteProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
 
 import { RootStackParamList, Zikir, ZikirFormData } from '../types';
-import { THEMES, Theme } from '../theme/themes';
 import * as repo from '../database/zikirRepository';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import TopBar from '../components/ui/TopBar';
@@ -62,14 +62,20 @@ type Props = {
 const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   useKeepAwake();
   const { t, language } = useLanguage();
+  const {
+    theme: currentTheme,
+    isNightMode,
+    bgGradient: bgGradientColors,
+    setTheme: handleSelectTheme,
+    toggleNightMode: handleToggleNightMode,
+    refreshTheme,
+  } = useTheme();
   const db = useSQLiteContext();
 
   const [activeZikir, setActiveZikir] = useState<Zikir | null>(null);
   const [target, setTarget] = useState(33);
   const [saveModalVisible, setSaveModalVisible] = useState(false);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState<Theme>(THEMES[0]);
-  const [isNightMode, setIsNightMode] = useState(false);
   const [appReady, setAppReady] = useState(false);
   const [targetReachedVisible, setTargetReachedVisible] = useState(false);
   const [fullScreenTouchEnabled, setFullScreenTouchEnabled] = useState(false);
@@ -160,9 +166,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
       ]).then(([settings, lastZikir]) => {
         if (!isMounted) return;
 
-        const found = THEMES.find((th) => th.id === settings.themeId) ?? THEMES[0];
-        setCurrentTheme(found);
-        setIsNightMode(settings.nightMode);
         setFullScreenTouchEnabled(settings.fullScreenTouch);
         hapticsRefreshRef.current();
 
@@ -173,6 +176,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
 
         if (settings.backupRestored) {
           repo.setSetting(db, 'backup_restored', '0');
+          refreshTheme().catch(() => {});
           reset();
           setTarget(0);
           setActiveZikir(null);
@@ -225,23 +229,8 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
       return () => {
         isMounted = false;
       };
-    }, [db, route.params?.activeZikir, getLastActiveZikir, setActiveZikirId, setCount, markTargetReached, navigation])
+    }, [db, route.params?.activeZikir, getLastActiveZikir, setActiveZikirId, setCount, markTargetReached, navigation, refreshTheme])
   );
-
-  // Tema değişince DB'ye kaydet
-  const handleSelectTheme = useCallback((theme: Theme) => {
-    setCurrentTheme(theme);
-    repo.setThemeId(db, theme.id);
-  }, [db]);
-
-  // Gece modu değişince DB'ye kaydet
-  const handleToggleNightMode = useCallback(() => {
-    setIsNightMode((prev) => {
-      const next = !prev;
-      repo.setNightMode(db, next);
-      return next;
-    });
-  }, [db]);
 
   const handleIncrement = useCallback(() => {
     increment();
@@ -410,11 +399,6 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
     setTimeout(() => setSaveModalVisible(true), 300);
   }, [handleDismissFridayBanner, setActiveZikirId, reset]);
 
-  const bgGradientColors = useMemo(
-    () => (isNightMode ? currentTheme.nightBgGradient : currentTheme.bgGradient),
-    [isNightMode, currentTheme]
-  );
-
   // Hedef aşıldığında "Zikri Bitir" butonu belirsin
   const isOverTarget = target > 0 && count >= target;
   useEffect(() => {
@@ -497,7 +481,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
 
   if (!appReady) {
     return (
-      <View style={styles.root}>
+      <View style={[styles.root, { backgroundColor: bgGradientColors[0] }]}>
         <LinearGradient
           colors={bgGradientColors}
           style={StyleSheet.absoluteFill}
@@ -509,7 +493,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: bgGradientColors[0] }]}>
       {/* Dinamik Arka Plan Gradiyenti */}
       <LinearGradient
         colors={bgGradientColors}
