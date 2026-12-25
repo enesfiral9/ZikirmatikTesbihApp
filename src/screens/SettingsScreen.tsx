@@ -255,9 +255,13 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleShare = async () => {
+    const shareUrl =
+      Platform.OS === 'ios' && IOS_APP_STORE_ID
+        ? `https://apps.apple.com/app/id${IOS_APP_STORE_ID}`
+        : PLAY_STORE_WEB_URL;
     try {
       await Share.share({
-        message: `${t.shareMessage}\n\nhttps://github.com/enesfiral9/ZikirmatikTesbihApp`,
+        message: `${t.shareMessage}\n\n${shareUrl}`,
         title: t.menuTitle,
       });
     } catch (_) {}

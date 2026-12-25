@@ -42,7 +42,7 @@ const SideMenuModal: React.FC<Props> = ({
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `${t.shareMessage}\n\nhttps://github.com/enesfiral9/ZikirmatikTesbihApp`,
+        message: `${t.shareMessage}\n\nhttps://play.google.com/store/apps/details?id=com.zikirmatik.tesbihapp`,
       });
     } catch (error) {
       console.log('Share error:', error);
