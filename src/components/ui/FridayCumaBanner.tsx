@@ -14,12 +14,14 @@ const { width } = Dimensions.get('window');
 
 interface Props {
   language: 'tr' | 'en';
+  isNightMode?: boolean;
   onStartSalawat: () => void;
   onDismiss: () => void;
 }
 
 const FridayCumaBanner: React.FC<Props> = React.memo(({
   language,
+  isNightMode = false,
   onStartSalawat,
   onDismiss,
 }) => {
@@ -73,6 +75,7 @@ const FridayCumaBanner: React.FC<Props> = React.memo(({
     <Animated.View
       style={[
         styles.container,
+        isNightMode && { shadowOpacity: 0.15, elevation: 3 },
         {
           opacity: opacityAnim,
           transform: [{ translateY: slideAnim }, { scale: glowAnim }],
@@ -80,36 +83,53 @@ const FridayCumaBanner: React.FC<Props> = React.memo(({
       ]}
     >
       <LinearGradient
-        colors={['#B8860B', '#DAA520', '#FFD700', '#DAA520']}
+        colors={
+          isNightMode
+            ? ['#1F1604', '#2C1F06', '#1F1604']
+            : ['#B8860B', '#DAA520', '#FFD700', '#DAA520']
+        }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.gradient}
+        style={[
+          styles.gradient,
+          isNightMode && { borderWidth: 1, borderColor: 'rgba(184, 134, 11, 0.35)' },
+        ]}
       >
         {/* Kapat butonu */}
-        <TouchableOpacity style={styles.closeBtn} onPress={onDismiss} activeOpacity={0.7}>
-          <Ionicons name="close" size={18} color="rgba(0,0,0,0.6)" />
+        <TouchableOpacity
+          style={[styles.closeBtn, isNightMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]}
+          onPress={onDismiss}
+          activeOpacity={0.7}
+        >
+          <Ionicons
+            name="close"
+            size={18}
+            color={isNightMode ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.6)'}
+          />
         </TouchableOpacity>
 
         {/* İkon + Başlık */}
         <View style={styles.headerRow}>
           <Text style={styles.mosque}>🕌</Text>
           <View style={styles.titleGroup}>
-            <Text style={styles.title}>
+            <Text style={[styles.title, isNightMode && { color: '#C7A348' }]}>
               {isTr ? 'Mübarek Cuma!' : 'Blessed Friday!'}
             </Text>
-            <Text style={styles.arabicTitle}>جُمُعَةٌ مُبَارَكَةٌ</Text>
+            <Text style={[styles.arabicTitle, isNightMode && { color: 'rgba(199,163,72,0.65)' }]}>
+              جُمُعَةٌ مُبَارَكَةٌ
+            </Text>
           </View>
         </View>
 
         {/* Açıklama */}
-        <Text style={styles.desc}>
+        <Text style={[styles.desc, isNightMode && { color: 'rgba(255,255,255,0.65)' }]}>
           {isTr
             ? 'Cuma gününün bereketi ve rahmeti üzerinize olsun. Peygamber Efendimize (s.a.v.) salavat getirerek gününüzü nurlandırmaya ve 100 Cuma Salavatı çekmeye ne dersiniz?'
             : 'May the blessings and mercy of Friday be upon you. Send blessings upon the Prophet (pbuh) and light up your day with 100 Salawat.'}
         </Text>
 
         {/* Hadis */}
-        <Text style={styles.hadith}>
+        <Text style={[styles.hadith, isNightMode && { color: 'rgba(255,255,255,0.45)' }]}>
           {isTr
             ? '💬 "Günlerinizin en faziletlisi Cuma günüdür. Bu sebeple o gün bana çokça salavat getirin; çünkü salavatlarınız bana arz olunur." (Ebû Dâvûd, Nesâî)'
             : '💬 "The best of your days is Friday. So send many blessings upon me on it, for your blessings are presented to me." (Abu Dawud, An-Nasa\'i)'}
@@ -117,12 +137,12 @@ const FridayCumaBanner: React.FC<Props> = React.memo(({
 
         {/* Başlat butonu */}
         <TouchableOpacity
-          style={styles.startBtn}
+          style={[styles.startBtn, isNightMode && { backgroundColor: '#120D02', borderWidth: 1, borderColor: 'rgba(184, 134, 11, 0.35)' }]}
           onPress={onStartSalawat}
           activeOpacity={0.8}
         >
-          <Ionicons name="play-circle" size={20} color="#DAA520" />
-          <Text style={styles.startBtnText}>
+          <Ionicons name="play-circle" size={20} color={isNightMode ? '#B89238' : '#DAA520'} />
+          <Text style={[styles.startBtnText, isNightMode && { color: '#C7A348' }]}>
             {isTr ? '100 Cuma Salavatı Başlat 🤲' : 'Start 100 Friday Salawat 🤲'}
           </Text>
         </TouchableOpacity>

@@ -43,6 +43,7 @@ const ActionButton: React.FC<Props> = React.memo(({ label, onPress, theme, isNig
           borderWidth: 1.5,
           shadowColor: shadowColor,
         },
+        isNightMode && styles.buttonNight,
         style,
       ]}
       onPress={onPress}
@@ -64,6 +65,11 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
+  },
+  buttonNight: {
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
+    elevation: 2,
   },
   text: {
     fontSize: 15,

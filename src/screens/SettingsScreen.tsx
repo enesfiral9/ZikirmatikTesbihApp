@@ -66,6 +66,7 @@ const RowItem = ({
   right,
   onPress,
   showDivider = true,
+  isNightMode = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   iconColor: string;
@@ -74,6 +75,7 @@ const RowItem = ({
   right?: React.ReactNode;
   onPress?: () => void;
   showDivider?: boolean;
+  isNightMode?: boolean;
 }) => (
   <>
     <TouchableOpacity
@@ -82,18 +84,31 @@ const RowItem = ({
       activeOpacity={onPress ? 0.6 : 1}
       disabled={!onPress && !right}
     >
-      <View style={[sStyles.rowIconWrap, { backgroundColor: iconColor + '1A' }]}>
+      <View style={[sStyles.rowIconWrap, { backgroundColor: iconColor + (isNightMode ? '14' : '1A') }]}>
         <Ionicons name={icon} size={20} color={iconColor} />
       </View>
       <View style={sStyles.rowContent}>
-        <Text style={sStyles.rowLabel}>{label}</Text>
-        {sublabel ? <Text style={sStyles.rowSublabel}>{sublabel}</Text> : null}
+        <Text style={[sStyles.rowLabel, isNightMode && { color: 'rgba(255,255,255,0.8)' }]}>
+          {label}
+        </Text>
+        {sublabel ? (
+          <Text style={[sStyles.rowSublabel, isNightMode && { color: 'rgba(255,255,255,0.36)' }]}>
+            {sublabel}
+          </Text>
+        ) : null}
       </View>
       {right ?? (
-        onPress ? <Ionicons name="chevron-forward" size={16} color="#555" /> : null
+        onPress ? <Ionicons name="chevron-forward" size={16} color={isNightMode ? '#444' : '#555'} /> : null
       )}
     </TouchableOpacity>
-    {showDivider && <View style={sStyles.rowDivider} />}
+    {showDivider && (
+      <View
+        style={[
+          sStyles.rowDivider,
+          isNightMode && { backgroundColor: 'rgba(255,255,255,0.04)' },
+        ]}
+      />
+    )}
   </>
 );
 
@@ -101,7 +116,7 @@ const RowItem = ({
 
 const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const { language, t, setLanguage } = useLanguage();
-  const { bgGradient, accentColor, refreshTheme } = useTheme();
+  const { bgGradient, accentColor, isNightMode, refreshTheme } = useTheme();
   const db = useSQLiteContext();
   const [fullScreenTouch, setFullScreenTouch] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
@@ -383,7 +398,11 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         {/* ── Header ── */}
         <View style={sStyles.header}>
           <TouchableOpacity
-            style={[sStyles.backBtn, { borderColor: accentColor + '55' }]}
+            style={[
+              sStyles.backBtn,
+              { borderColor: accentColor + '55' },
+              isNightMode && { backgroundColor: 'rgba(255,255,255,0.04)' },
+            ]}
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
           >
@@ -391,7 +410,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
 
           <View style={sStyles.headerTitleGroup}>
-            <Text style={[sStyles.headerTitle, { color: '#FFF' }]}>
+            <Text style={[sStyles.headerTitle, { color: isNightMode ? 'rgba(255,255,255,0.82)' : '#FFF' }]}>
               {t.settings}
             </Text>
             <Text style={[sStyles.headerSubtitle, { color: accentColor }]}>
@@ -400,7 +419,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           {/* Decorative icon */}
-          <View style={[sStyles.headerDecor, { backgroundColor: accentColor + '22' }]}>
+          <View style={[sStyles.headerDecor, { backgroundColor: accentColor + (isNightMode ? '16' : '22') }]}>
             <Ionicons name="settings-outline" size={22} color={accentColor} />
           </View>
         </View>
@@ -410,7 +429,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         >
           {/* ── Language ── */}
-          <View style={sStyles.card}>
+          <View style={[sStyles.card, isNightMode && sStyles.cardNight]}>
             <SectionHeader icon="language-outline" title={t.language} color={accentColor} />
             <View style={sStyles.langRow}>
               {(['tr', 'en'] as Language[]).map((lang) => {
@@ -422,13 +441,23 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
                     key={lang}
                     style={[
                       sStyles.langBtn,
+                      isNightMode && {
+                        borderColor: 'rgba(255,255,255,0.08)',
+                        backgroundColor: 'rgba(255,255,255,0.04)',
+                      },
                       isActive && { backgroundColor: accentColor, borderColor: accentColor },
                     ]}
                     onPress={() => setLanguage(lang)}
                     activeOpacity={0.75}
                   >
                     <Text style={sStyles.langFlag}>{flag}</Text>
-                    <Text style={[sStyles.langLabel, isActive && { color: '#111', fontWeight: '700' }]}>
+                    <Text
+                      style={[
+                        sStyles.langLabel,
+                        isNightMode && { color: 'rgba(255,255,255,0.7)' },
+                        isActive && { color: '#111', fontWeight: '700' },
+                      ]}
+                    >
                       {label}
                     </Text>
                     {isActive && (
@@ -441,7 +470,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           {/* ── Interaction ── */}
-          <View style={sStyles.card}>
+          <View style={[sStyles.card, isNightMode && sStyles.cardNight]}>
             <SectionHeader icon="hand-left-outline" title={t.interaction} color={accentColor} />
 
             <RowItem
@@ -449,6 +478,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               iconColor={accentColor}
               label={t.fullScreenTouch}
               sublabel={t.fullScreenTouchDesc}
+              isNightMode={isNightMode}
               showDivider
               right={
                 <Switch
@@ -457,32 +487,36 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
                     setFullScreenTouch(val);
                     repo.setFullScreenTouchEnabled(db, val);
                   }}
-                  trackColor={{ false: '#444', true: accentColor }}
-                  thumbColor={fullScreenTouch ? '#FFF' : '#888'}
+                  trackColor={{ false: isNightMode ? '#2A2A2A' : '#444', true: accentColor }}
+                  thumbColor={fullScreenTouch ? (isNightMode ? '#DCDCDC' : '#FFF') : '#888'}
                 />
               }
             />
 
             {/* Tek Mod: Güçlü Titreşim Aç/Kapat */}
             <View style={sStyles.row}>
-              <View style={[sStyles.rowIconWrap, { backgroundColor: accentColor + '1A' }]}>
+              <View style={[sStyles.rowIconWrap, { backgroundColor: accentColor + (isNightMode ? '14' : '1A') }]}>
                 <MaterialCommunityIcons name="vibrate" size={20} color={accentColor} />
               </View>
               <View style={sStyles.rowContent}>
-                <Text style={sStyles.rowLabel}>{t.hapticFeedback}</Text>
-                <Text style={sStyles.rowSublabel}>{t.hapticFeedbackDesc}</Text>
+                <Text style={[sStyles.rowLabel, isNightMode && { color: 'rgba(255,255,255,0.8)' }]}>
+                  {t.hapticFeedback}
+                </Text>
+                <Text style={[sStyles.rowSublabel, isNightMode && { color: 'rgba(255,255,255,0.36)' }]}>
+                  {t.hapticFeedbackDesc}
+                </Text>
               </View>
               <Switch
                 value={hapticsEnabled}
                 onValueChange={handleToggleHaptics}
-                trackColor={{ false: '#444', true: accentColor }}
-                thumbColor={hapticsEnabled ? '#FFF' : '#888'}
+                trackColor={{ false: isNightMode ? '#2A2A2A' : '#444', true: accentColor }}
+                thumbColor={hapticsEnabled ? (isNightMode ? '#DCDCDC' : '#FFF') : '#888'}
               />
             </View>
           </View>
 
           {/* ── Data Backup (Export / Import) ── */}
-          <View style={sStyles.card}>
+          <View style={[sStyles.card, isNightMode && sStyles.cardNight]}>
             <SectionHeader
               icon="cloud-outline"
               title={t.dataBackup}
@@ -494,6 +528,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               iconColor={accentColor}
               label={t.exportBackup}
               sublabel={t.exportBackupDesc}
+              isNightMode={isNightMode}
               onPress={backupBusy ? undefined : handleOpenExportModal}
               right={backupBusy ? <ActivityIndicator size="small" color={accentColor} /> : undefined}
               showDivider
@@ -501,9 +536,10 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
             <RowItem
               icon="cloud-download-outline"
-              iconColor="#64D2FF"
+              iconColor={isNightMode ? '#4B97B8' : '#64D2FF'}
               label={t.importBackup}
               sublabel={t.importBackupDesc}
+              isNightMode={isNightMode}
               onPress={backupBusy ? undefined : handleOpenImportModal}
               right={backupBusy ? <ActivityIndicator size="small" color={accentColor} /> : undefined}
               showDivider={false}
@@ -511,7 +547,7 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           {/* ── About & Support ── */}
-          <View style={sStyles.card}>
+          <View style={[sStyles.card, isNightMode && sStyles.cardNight]}>
             <SectionHeader
               icon="information-circle-outline"
               title={t.aboutSupport}
@@ -520,27 +556,30 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
             <RowItem
               icon="share-social-outline"
-              iconColor="#34C759"
+              iconColor={isNightMode ? '#2A9644' : '#34C759'}
               label={t.shareApp}
               sublabel={t.recommendFriends}
+              isNightMode={isNightMode}
               onPress={handleShare}
               showDivider
             />
 
             <RowItem
               icon="star-outline"
-              iconColor="#FF9F0A"
+              iconColor={isNightMode ? '#BD770B' : '#FF9F0A'}
               label={t.rateApp}
               sublabel={t.rateOnStore}
+              isNightMode={isNightMode}
               onPress={handleRateApp}
               showDivider
             />
 
             <RowItem
               icon="arrow-up-circle-outline"
-              iconColor="#5AC8FA"
+              iconColor={isNightMode ? '#4492B5' : '#5AC8FA'}
               label={t.updateApp}
               sublabel={checkingUpdate ? t.updateCheckingDesc : t.updateAppDesc}
+              isNightMode={isNightMode}
               onPress={checkingUpdate ? undefined : handleCheckUpdate}
               right={checkingUpdate ? <ActivityIndicator size="small" color={accentColor} /> : undefined}
               showDivider
@@ -548,18 +587,20 @@ const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
             <RowItem
               icon="mail-outline"
-              iconColor="#007AFF"
+              iconColor={isNightMode ? '#2065B5' : '#007AFF'}
               label={t.contactUs}
               sublabel="enesfiral@gmail.com"
+              isNightMode={isNightMode}
               onPress={handleContact}
               showDivider
             />
 
             <RowItem
               icon="shield-checkmark-outline"
-              iconColor="#8E8E93"
+              iconColor={isNightMode ? '#6A6A6E' : '#8E8E93'}
               label={t.privacyPolicy}
               sublabel={t.dataPrivacy}
+              isNightMode={isNightMode}
               onPress={() => navigation.navigate('PrivacyPolicy')}
               showDivider={false}
             />
@@ -636,6 +677,10 @@ const sStyles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.1)',
     overflow: 'hidden',
     paddingVertical: 4,
+  },
+  cardNight: {
+    backgroundColor: 'rgba(255,255,255,0.035)',
+    borderColor: 'rgba(255,255,255,0.06)',
   },
 
   // ── Section Header ──

@@ -21,6 +21,7 @@ interface Props {
   turkishName: string;
   arabicName?: string;
   accentColor: string;
+  isNightMode?: boolean;
 }
 
 const MAX_PARTICLES = 10;
@@ -31,6 +32,7 @@ const ZikirParticles: React.FC<Props> = React.memo(({
   turkishName,
   arabicName,
   accentColor,
+  isNightMode = false,
 }) => {
   const particlesRef = useRef<Particle[]>([]);
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
@@ -124,7 +126,7 @@ const ZikirParticles: React.FC<Props> = React.memo(({
           // Belir → kaybol
           Animated.sequence([
             Animated.timing(animOpacity, {
-              toValue: 0.75,
+              toValue: isNightMode ? 0.38 : 0.75,
               duration: 180,
               useNativeDriver: true,
             }),
@@ -144,7 +146,7 @@ const ZikirParticles: React.FC<Props> = React.memo(({
         }
       });
     });
-  }, [turkishName, arabicName]);
+  }, [turkishName, arabicName, isNightMode]);
 
   useEffect(() => {
     if (isFirstRender.current) {

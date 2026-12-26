@@ -12,6 +12,7 @@ import ZikirBadge from './ZikirBadge';
 interface Props {
   item: Zikir;
   isActive?: boolean;
+  isNightMode?: boolean;
   onSelect?: (item: Zikir) => void;
   onOpenMenu: (item: Zikir) => void;
 }
@@ -19,47 +20,72 @@ interface Props {
 const ZikirListItem: React.FC<Props> = React.memo(({
   item,
   isActive = false,
+  isNightMode = false,
   onSelect,
   onOpenMenu,
 }) => {
   return (
     <TouchableOpacity
-      style={[styles.row, isActive && styles.activeRow]}
+      style={[
+        styles.row,
+        isNightMode && styles.rowNight,
+        isActive && (isNightMode ? styles.activeRowNight : styles.activeRow),
+      ]}
       onPress={() => onSelect?.(item)}
       activeOpacity={0.7}
     >
       {/* Aktifse sol şerit */}
-      {isActive && <View style={styles.activeStripe} />}
+      {isActive && (
+        <View style={[styles.activeStripe, isNightMode && { backgroundColor: 'rgba(255,255,255,0.45)' }]} />
+      )}
 
       {/* Sol — isim + tarih */}
       <View style={styles.info}>
         <View style={styles.nameRow}>
-          <Text style={[styles.name, isActive && styles.activeName]}>
+          <Text
+            style={[
+              styles.name,
+              isNightMode && { color: 'rgba(255,255,255,0.75)' },
+              isActive && (isNightMode ? { fontWeight: '800', color: 'rgba(255,255,255,0.85)' } : styles.activeName),
+            ]}
+          >
             {item.name}
           </Text>
           {isActive && (
-            <View style={styles.activeTag}>
-              <Text style={styles.activeTagText}>▶ Devam</Text>
+            <View style={[styles.activeTag, isNightMode && styles.activeTagNight]}>
+              <Text style={[styles.activeTagText, isNightMode && { color: 'rgba(255,255,255,0.78)' }]}>
+                ▶ Devam
+              </Text>
             </View>
           )}
         </View>
         {item.arabicName ? (
-          <Text style={styles.arabic}>{item.arabicName}</Text>
+          <Text style={[styles.arabic, isNightMode && { color: 'rgba(255,255,255,0.45)' }]}>
+            {item.arabicName}
+          </Text>
         ) : null}
-        <Text style={styles.date}>{item.createdAt}</Text>
+        <Text style={[styles.date, isNightMode && { color: 'rgba(255,255,255,0.32)' }]}>
+          {item.createdAt}
+        </Text>
         {item.target > 0 && (
-          <Text style={styles.target}>Hedef: {item.target}</Text>
+          <Text style={[styles.target, isNightMode && { color: 'rgba(255,255,255,0.38)' }]}>
+            Hedef: {item.target}
+          </Text>
         )}
       </View>
 
       {/* Sağ — rozet + menü */}
       <View style={styles.right}>
-        <ZikirBadge count={item.count} />
+        <ZikirBadge count={item.count} isNightMode={isNightMode} />
         <TouchableOpacity onPress={() => onOpenMenu(item)} style={styles.menuBtn}>
           <Ionicons
             name={isActive ? 'play-circle' : 'menu'}
             size={24}
-            color={isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)'}
+            color={
+              isActive
+                ? (isNightMode ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.9)')
+                : (isNightMode ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.5)')
+            }
           />
         </TouchableOpacity>
       </View>
@@ -78,8 +104,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     position: 'relative',
   },
+  rowNight: {
+    borderBottomColor: 'rgba(255,255,255,0.05)',
+  },
   activeRow: {
     backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  activeRowNight: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   activeStripe: {
     position: 'absolute',
@@ -116,6 +148,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.25)',
+  },
+  activeTagNight: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   activeTagText: {
     fontSize: 10,

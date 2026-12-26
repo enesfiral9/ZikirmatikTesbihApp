@@ -509,6 +509,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
           turkishName={activeZikir.name}
           arabicName={activeZikir.arabicName || undefined}
           accentColor={isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder}
+          isNightMode={isNightMode}
         />
       )}
 
@@ -544,7 +545,9 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                     backgroundColor: isNightMode
                       ? currentTheme.nightTopBtnBg
                       : 'rgba(0,0,0,0.28)',
-                    borderColor: `${currentTheme.outerBorder}66`,
+                    borderColor: isNightMode
+                      ? `${currentTheme.nightOuterBorder}88`
+                      : `${currentTheme.outerBorder}66`,
                   },
                 ]}
                 onPress={handleOpenMiniScreen}
@@ -552,10 +555,27 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                 accessibilityRole="button"
                 accessibilityLabel={t.miniScreenBtn}
               >
-                <View style={[styles.pipIconOuter, { borderColor: currentTheme.outerBorder }]}>
-                  <View style={[styles.pipIconInner, { backgroundColor: currentTheme.outerBorder }]} />
+                <View
+                  style={[
+                    styles.pipIconOuter,
+                    { borderColor: isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.pipIconInner,
+                      { backgroundColor: isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder },
+                    ]}
+                  />
                 </View>
-                <Text style={styles.miniScreenText}>{t.miniScreenBtn}</Text>
+                <Text
+                  style={[
+                    styles.miniScreenText,
+                    isNightMode && { color: 'rgba(255,255,255,0.62)' },
+                  ]}
+                >
+                  {t.miniScreenBtn}
+                </Text>
               </TouchableOpacity>
             </View>
           )}
@@ -567,6 +587,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
             style={[
               styles.greenGlow,
               { shadowColor: isNightMode ? currentTheme.nightGlowShadow : currentTheme.glowShadow },
+              isNightMode && { shadowOpacity: 0.22, shadowRadius: 8, elevation: 4 },
             ]}
           >
             <View
@@ -575,7 +596,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                 { backgroundColor: isNightMode ? currentTheme.nightOuterBorder : currentTheme.outerBorder },
               ]}
             >
-              <View style={[styles.bodyInner, isNightMode && { backgroundColor: '#0A0A0A' }]}>
+              <View style={[styles.bodyInner, isNightMode && { backgroundColor: '#050505' }]}>
 
                 {/* Etiket veya Aktif Zikir İsim */}
                 {activeZikir ? (
@@ -615,7 +636,14 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                     />
                   </TouchableOpacity>
                 ) : (
-                  <Text style={styles.label}>{t.appTitle}</Text>
+                  <Text
+                    style={[
+                      styles.label,
+                      isNightMode && { color: 'rgba(255,255,255,0.26)' },
+                    ]}
+                  >
+                    {t.appTitle}
+                  </Text>
                 )}
 
                 {/* LCD Ekran */}
@@ -635,7 +663,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                 <View style={styles.buttonsArea}>
                   {/* Sıfırla — sağ üst */}
                   <View style={styles.resetPosition}>
-                    <ResetButton onPress={handleReset} />
+                    <ResetButton onPress={handleReset} isNightMode={isNightMode} />
                   </View>
                   {/* Geri al — sol üst */}
                   <View style={styles.undoPosition}>
@@ -643,6 +671,10 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                       onPress={handleDecrement}
                       style={[
                         styles.undoBtn,
+                        isNightMode && {
+                          backgroundColor: 'rgba(255,255,255,0.04)',
+                          borderColor: 'rgba(255,255,255,0.08)',
+                        },
                         { opacity: count === 0 ? 0.3 : 1 },
                       ]}
                       activeOpacity={0.6}
@@ -655,7 +687,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                       />
                     </TouchableOpacity>
                   </View>
-                  <CounterButton onPress={handleIncrement} disabled={isLocked} />
+                  <CounterButton onPress={handleIncrement} disabled={isLocked} isNightMode={isNightMode} />
                 </View>
 
               </View>
@@ -694,6 +726,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
                 backgroundColor: isNightMode ? currentTheme.nightLcdText : currentTheme.outerBorder,
                 shadowColor: isNightMode ? currentTheme.nightGlowShadow : currentTheme.glowShadow,
               },
+              isNightMode && { shadowOpacity: 0.18, shadowRadius: 4, elevation: 3 },
             ]}
             onPress={handleFinishZikir}
             activeOpacity={0.75}
@@ -707,6 +740,7 @@ const CounterScreen: React.FC<Props> = ({ navigation, route }) => {
         {showFridayBanner && (
           <FridayCumaBanner
             language={language as 'tr' | 'en'}
+            isNightMode={isNightMode}
             onDismiss={handleDismissFridayBanner}
             onStartSalawat={handleStartFridaySalawat}
           />

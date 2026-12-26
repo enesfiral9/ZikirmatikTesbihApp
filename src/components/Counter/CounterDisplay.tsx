@@ -47,7 +47,7 @@ const CounterDisplay: React.FC<Props> = React.memo(({
               styles.valueText,
               isNightMode && styles.valueTextNight,
               isNightMode && nightLcdText
-                ? { color: nightLcdText, textShadowColor: nightLcdText }
+                ? { color: nightLcdText }
                 : null,
             ]}
           >
@@ -58,12 +58,21 @@ const CounterDisplay: React.FC<Props> = React.memo(({
 
       {/* Hedef progress — sadece hedef varsa */}
       {target > 0 && (
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressBar, { width: barWidth }]} />
+        <View style={[styles.progressTrack, isNightMode && styles.progressTrackNight]}>
+          <View
+            style={[
+              styles.progressBar,
+              { width: barWidth },
+              isNightMode && {
+                backgroundColor: nightLcdText ?? 'rgba(255,255,255,0.3)',
+                opacity: 0.6,
+              },
+            ]}
+          />
         </View>
       )}
       {target > 0 && (
-        <Text style={styles.targetLabel}>
+        <Text style={[styles.targetLabel, isNightMode && styles.targetLabelNight]}>
           {count} / {target}
         </Text>
       )}
@@ -88,7 +97,9 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   lcdOuterNight: {
-    backgroundColor: '#1B2E17',
+    backgroundColor: '#0E1A0D',
+    shadowOpacity: 0.3,
+    elevation: 2,
   },
   lcdInner: {
     backgroundColor: '#B5C4A0',   // referanstaki açık gri-yeşim LCD yüzeyi
@@ -101,7 +112,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   lcdInnerNight: {
-    backgroundColor: '#0F1A0E',
+    backgroundColor: '#050B05',
   },
   valueText: {
     fontSize: 44,
@@ -114,9 +125,9 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 1, height: 1 },
   },
   valueTextNight: {
-    color: '#76FF03',              // neon parlayan yeşil — gece modu
-    textShadowColor: 'rgba(118, 255, 3, 0.5)',
-    textShadowRadius: 6,
+    color: '#48A84C',              // yumuşak gece yeşili (parlamayan)
+    textShadowColor: 'rgba(0,0,0,0.4)',
+    textShadowRadius: 1,
   },
   progressTrack: {
     height: 4,
@@ -125,6 +136,9 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     marginTop: 8,
     overflow: 'hidden',
+  },
+  progressTrackNight: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   progressBar: {
     height: 4,
@@ -136,6 +150,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'monospace',
     marginTop: 4,
+  },
+  targetLabelNight: {
+    color: 'rgba(255,255,255,0.32)',
   },
 });
 

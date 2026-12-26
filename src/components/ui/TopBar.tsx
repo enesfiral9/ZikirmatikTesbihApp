@@ -58,6 +58,7 @@ const TopBar: React.FC<Props> = React.memo(({
             style={[
               styles.iconBtn,
               topBtnBg ? { backgroundColor: topBtnBg } : null,
+              isNightMode && styles.iconBtnNight,
               isNightBtn && isNightMode && styles.nightModeBtnActive,
             ]}
             onPress={handlers[btn.key]}
@@ -67,13 +68,21 @@ const TopBar: React.FC<Props> = React.memo(({
               <MaterialCommunityIcons
                 name={hapticsEnabled ? 'vibrate' : 'vibrate-off'}
                 size={27}
-                color={hapticsEnabled ? colors.textOnDark : 'rgba(255, 255, 255, 0.45)'}
+                color={
+                  hapticsEnabled
+                    ? (isNightMode ? 'rgba(255, 255, 255, 0.58)' : colors.textOnDark)
+                    : (isNightMode ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.45)')
+                }
               />
             ) : (
               <Ionicons
                 name={iconName}
                 size={24}
-                color={isNightBtn && isNightMode ? '#FFD54F' : colors.textOnDark}
+                color={
+                  isNightBtn && isNightMode
+                    ? '#B59238'
+                    : (isNightMode ? 'rgba(255, 255, 255, 0.58)' : colors.textOnDark)
+                }
               />
             )}
           </TouchableOpacity>
@@ -105,9 +114,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 6,
   },
+  iconBtnNight: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    shadowOpacity: 0.15,
+    elevation: 2,
+  },
   nightModeBtnActive: {
-    borderColor: '#FFD54F',
-    borderWidth: 1.5,
+    borderColor: 'rgba(181, 146, 56, 0.45)',
+    borderWidth: 1,
   },
 });
 

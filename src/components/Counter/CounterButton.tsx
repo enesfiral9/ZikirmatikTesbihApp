@@ -4,9 +4,10 @@ import { TouchableOpacity, StyleSheet, Animated, View } from 'react-native';
 interface Props {
   onPress: () => void;
   disabled?: boolean;
+  isNightMode?: boolean;
 }
 
-const CounterButton: React.FC<Props> = React.memo(({ onPress, disabled = false }) => {
+const CounterButton: React.FC<Props> = React.memo(({ onPress, disabled = false, isNightMode = false }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -28,7 +29,13 @@ const CounterButton: React.FC<Props> = React.memo(({ onPress, disabled = false }
   };
 
   return (
-    <Animated.View style={[styles.wrap, { transform: [{ scale: scaleAnim }], opacity: disabled ? 0.35 : 1 }]}>
+    <Animated.View
+      style={[
+        styles.wrap,
+        isNightMode && styles.wrapNight,
+        { transform: [{ scale: scaleAnim }], opacity: disabled ? 0.35 : 1 },
+      ]}
+    >
       <TouchableOpacity
         activeOpacity={1}
         onPressIn={disabled ? undefined : handlePressIn}
@@ -38,15 +45,15 @@ const CounterButton: React.FC<Props> = React.memo(({ onPress, disabled = false }
         style={styles.btn}
       >
         {/* En dış gölge halkası */}
-        <View style={styles.ring4}>
+        <View style={[styles.ring4, isNightMode && styles.ring4Night]}>
           {/* Koyu gri dış kenar */}
-          <View style={styles.ring3}>
-            {/* Orta gümüş */}
-            <View style={styles.ring2}>
-              {/* Parlak iç yüzey */}
-              <View style={styles.ring1}>
+          <View style={[styles.ring3, isNightMode && styles.ring3Night]}>
+            {/* Orta gümüş / koyu füme */}
+            <View style={[styles.ring2, isNightMode && styles.ring2Night]}>
+              {/* İç yüzey */}
+              <View style={[styles.ring1, isNightMode && styles.ring1Night]}>
                 {/* Üst parlaklık yansıması */}
-                <View style={styles.shine} />
+                <View style={[styles.shine, isNightMode && styles.shineNight]} />
               </View>
             </View>
           </View>
@@ -67,6 +74,11 @@ const styles = StyleSheet.create({
     elevation: 12,
     borderRadius: SIZE / 2,
   },
+  wrapNight: {
+    shadowOpacity: 0.85,
+    shadowRadius: 8,
+    elevation: 6,
+  },
   btn: {
     width: SIZE,
     height: SIZE,
@@ -80,6 +92,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  ring4Night: {
+    backgroundColor: '#121212',
+  },
   ring3: {
     width: SIZE - 8,
     height: SIZE - 8,
@@ -88,6 +103,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  ring3Night: {
+    backgroundColor: '#1B1B1B',
+  },
   ring2: {
     width: SIZE - 18,
     height: SIZE - 18,
@@ -95,6 +113,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#C8C8C8',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  ring2Night: {
+    backgroundColor: '#242424',
   },
   ring1: {
     width: SIZE - 30,
@@ -105,6 +126,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  ring1Night: {
+    backgroundColor: '#171717',
+  },
   shine: {
     position: 'absolute',
     top: 8,
@@ -114,6 +138,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.65)',
     transform: [{ rotate: '-25deg' }],
+  },
+  shineNight: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
 });
 

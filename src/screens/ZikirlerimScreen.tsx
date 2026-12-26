@@ -28,7 +28,7 @@ type Props = {
 
 const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useLanguage();
-  const { bgGradient, accentColor } = useTheme();
+  const { bgGradient, accentColor, isNightMode } = useTheme();
   const { zikirler, activeZikirId, loading, resetZikir, deleteZikir, refresh } = useZikirDB({ autoLoad: false });
   const insets = useSafeAreaInsets();
 
@@ -82,18 +82,19 @@ const ZikirlerimScreen: React.FC<Props> = ({ navigation }) => {
       <ZikirListItem
         item={item}
         isActive={item.id === activeZikirId}
+        isNightMode={isNightMode}
         onSelect={handleSelectZikir}
         onOpenMenu={handleOpenMenu}
       />
     ),
-    [activeZikirId, handleSelectZikir, handleOpenMenu]
+    [activeZikirId, isNightMode, handleSelectZikir, handleOpenMenu]
   );
 
   // Header için temanın ilk gradyan rengi (en koyu)
   const headerBg = bgGradient[0];
 
-  const textColor = '#FFFFFF';
-  const subTextColor = 'rgba(255,255,255,0.55)';
+  const textColor = isNightMode ? 'rgba(255,255,255,0.8)' : '#FFFFFF';
+  const subTextColor = isNightMode ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.55)';
   const dividerColor = 'rgba(255,255,255,0.1)';
   const cardBg = 'rgba(255,255,255,0.06)';
 
